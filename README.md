@@ -8,7 +8,7 @@ A Wall Street style **US economic calendar** that runs in the browser. Countdown
 
 **Live calendar**
 - Investing.com's official live calendar widget, US-only, with every event, forecast and actual as it prints
-- Today / this week, importance filter, dark or light, and a pop-out window
+- Sidebar filters: range (today, this week, or other dates using the calendar's own yesterday/tomorrow buttons and date picker), countries (any of Investing's ~100), importance and categories. Dark or light, and a pop-out window
 - Updates itself: reloads every 1, 2 or 5 minutes (your choice) plus right after each scheduled US release, swapping in the fresh copy without a flash. Routine reloads wait while your mouse is on the calendar so it doesn't jump while you read
 
 **Dashboard panel** (right of the calendar)
