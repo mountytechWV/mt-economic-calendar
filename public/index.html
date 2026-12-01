@@ -449,8 +449,16 @@ tr.det td{padding:0;background:var(--detbg);border-bottom:1px solid var(--line2)
 
 /* live */
 .frame{flex:1;min-height:0;padding:12px 14px;display:flex;flex-direction:column}
-.frame .card{flex:1;min-height:0;border:1px solid var(--line2);background:#fff}
-.frame iframe{width:100%;height:100%;border:0;display:block;background:#fff}
+.frame .card{position:relative;flex:1;min-height:0;border:1px solid var(--line2);background:#fff}
+.frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#fff}
+.frame iframe.stage{visibility:hidden;pointer-events:none}
+.wbar{display:flex;align-items:center;gap:12px;padding:0 0 8px;flex-wrap:wrap}
+.wbar .seg2{grid-template-columns:1fr 1fr;width:220px}
+.wbar .seg2 button{padding:7px 2px}
+.wbar .au{margin-left:auto;display:flex;align-items:center;gap:8px;font:500 11px var(--mono);color:var(--mute);white-space:nowrap}
+.wbar .au b{color:var(--dim);font-weight:500}
+.wbar .au .ib{width:28px;height:28px}
+.wbar .au .ib svg{width:13px;height:13px}
 .frame.dark .card{background:#0d0d0d}
 .frame.dark iframe{filter:invert(.91) hue-rotate(180deg) contrast(.92) saturate(1.2)}
 .credit{padding:7px 2px 0;font:500 11px var(--sans);color:var(--dim)}
@@ -731,6 +739,7 @@ tr.det td{padding:0;background:var(--detbg);border-bottom:1px solid var(--line2)
       <h4 class="live-only">Live widget</h4>
       <div class="sf live-only"><label>Range</label><div class="dd" id="ddWCal"></div></div>
       <div class="sf live-only"><label>Importance</label><div class="dd" id="ddWImp"></div></div>
+      <div class="sf live-only"><label>Auto-update</label><div class="dd" id="ddWAuto"></div></div>
       <div class="sf live-only"><label>Theme</label><div class="dd" id="ddWTheme"></div></div>
       <div class="sf live-only"><label>Window</label><button class="wbtn" id="popBtn" title="Open the widget in its own window">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>Pop out widget</button></div>
@@ -762,7 +771,16 @@ tr.det td{padding:0;background:var(--detbg);border-bottom:1px solid var(--line2)
     <section class="view on" id="view-live">
       <div class="livegrid">
         <div class="frame" id="frame">
-          <div class="card"><iframe id="ifr" title="Investing.com Economic Calendar" referrerpolicy="no-referrer"></iframe></div>
+          <div class="wbar">
+            <div class="seg2" id="wCalSeg"><button data-v="day">Today</button><button data-v="week">This week</button></div>
+            <div class="au"><span class="dot" id="wAuDot"></span><span id="wAuTxt">—</span>
+              <button class="ib" id="wReload" title="Reload the calendar now">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/></svg></button></div>
+          </div>
+          <div class="card" id="ifrCard">
+            <iframe class="wf" title="Investing.com Economic Calendar" referrerpolicy="no-referrer"></iframe>
+            <iframe class="wf stage" title="Investing.com Economic Calendar" referrerpolicy="no-referrer" aria-hidden="true" tabindex="-1"></iframe>
+          </div>
           <div class="credit poweredBy"><span>Real Time Economic Calendar provided by <a href="https://www.investing.com/" rel="nofollow" target="_blank" class="underline_link" id="invLink">Investing.com</a>.</span></div>
         </div>
         <aside class="rpanel">
@@ -915,7 +933,7 @@ const INVERSE = ["unemployment","jobless","claims","cpi","ppi","pce","inflation"
 const CLOCKS = [["NEW YORK","America/New_York","home"],["CHICAGO","America/Chicago","cx"],["LONDON","Europe/London",""],["TOKYO","Asia/Tokyo","cx"]];
 const IMPACT_RANK = {High:3, Medium:2, Low:1, Holiday:0};
 const INVESTING_TZ = {"America/New_York":8};
-const FILTER_KEYS = ["range","impacts","currencies","categories","hidePast","hideSpeeches","widgetCalType","widgetImportance","widgetDark"];
+const FILTER_KEYS = ["range","impacts","currencies","categories","hidePast","hideSpeeches","widgetCalType","widgetImportance","widgetDark","widgetAuto"];
 
 /* ====================================================================== */
 /*  State                                                                 */
@@ -938,7 +956,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 /* ---------- backend: the site's own /api plus browser storage ---------- */
-const APP_VERSION = "4.0.2";
+const APP_VERSION = "4.1.0";
 const LOCAL_FILE = location.protocol === "file:";       // opened straight from disk: preview with sample data
 const LS = { get(k,d){ try{ const v = JSON.parse(localStorage.getItem(k)); return v ?? d; }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
 let SCHEDULE = [];
@@ -983,7 +1001,7 @@ function fallbackDefaults(){
 function baseDefaults(){
   return {view:"live",laLevel:"med",timezone:"America/New_York",currencies:["USD"],impacts:["High","Medium","Holiday"],
     range:"week",categories:[],hidePast:false,hideSpeeches:false,compact:false,autoRefreshMin:15,onTop:false,
-    widgetCalType:"week",widgetImportance:[1,2,3],widgetDark:true,
+    widgetCalType:"week",widgetImportance:[1,2,3],widgetDark:true,widgetAuto:2,
     alertLead:5,alertAtRelease:true,alertAutoHigh:false,alertSound:true,alertNative:false,alertActual:true};
 }
 
@@ -1101,6 +1119,12 @@ function buildDrops(){
     get:() => S.widgetImportance.map(String), set:v => S.widgetImportance = (v.length ? v : ["3"]).map(Number).sort(),
     summary:s => s.length === 3 ? "All levels" : s.slice().sort().reverse().map(x => ({3:"High",2:"Med",1:"Low"})[x]).join(" · "),
     isDefault:s => s.length === 3
+  });
+  const AUTO = {"1":"Every minute","2":"Every 2 min","5":"Every 5 min","0":"Off"};
+  makeDrop("ddWAuto", {
+    single:true, options:Object.keys(AUTO).map(v => ({v, html:AUTO[v] + (v !== "0" ? " + at releases" : "")})),
+    get:() => [String(S.widgetAuto)], set:v => S.widgetAuto = +v[0],
+    summary:s => AUTO[s[0]] || "Every 2 min", isDefault:s => +s[0] === +D().widgetAuto
   });
 }
 
@@ -1562,15 +1586,18 @@ function tick(){
   const hi = usHigh().find(e => e._d.getTime() >= now - 60e3);
   if (hi) $("#kNextT").textContent = countdown(hi._d.getTime() - now);
   alertLoop();
+  widgetAutoCheck(); renderAutoStatus();
 }
 
 /* ====================================================================== */
 /*  Live widget                                                           */
 /* ====================================================================== */
-function widgetUrl(){
+function widgetUrl(full){
   const p = new URLSearchParams({
     columns:"exc_flags,exc_currency,exc_importance,exc_actual,exc_forecast,exc_previous",
-    features:"datepicker,timezone,timeselector,filters",
+    // Embedded, the app owns the range + importance: Investing's own Today/Week buttons and Filters box
+    // are hidden because anything picked inside the widget is lost on every reload. The pop-out keeps them.
+    features: full ? "datepicker,timezone,timeselector,filters" : "timezone",
     category:"_employment,_economicActivity,_inflation,_credit,_centralBanks,_confidenceIndex,_balance,_Bonds",
     countries:"5", calType:S.widgetCalType, lang:"1"
   });
@@ -1578,12 +1605,71 @@ function widgetUrl(){
   if (INVESTING_TZ[S.timezone]) p.set("timeZone", INVESTING_TZ[S.timezone]);
   return "https://sslecal2.investing.com?" + decodeURIComponent(p.toString());
 }
-let lastWidgetUrl = "";
+/* The widget is a static page, so actuals only appear when it reloads. It reloads every S.widgetAuto
+   minutes plus shortly after each scheduled US release. The new copy loads in a hidden frame and is
+   swapped in once it's drawn, so there's no white flash. */
+const WF = {url:"", loadedAt:0, loading:false, next:0, nextKind:"", hover:false, timer:null};
+const RELEASE_LAGS = [20e3, 60e3, 180e3];        // reload this long after a release time
+function wFrames(){ const f = $$("#ifrCard iframe.wf"); return f[0].classList.contains("stage") ? [f[1], f[0]] : [f[0], f[1]]; }
+function loadWidget(u){
+  const [shown, stage] = wFrames();
+  WF.url = u; WF.loading = true; clearTimeout(WF.timer);
+  const swap = () => {
+    clearTimeout(WF.timer); stage.onload = null;
+    stage.classList.remove("stage"); stage.removeAttribute("aria-hidden"); stage.removeAttribute("tabindex");
+    shown.classList.add("stage"); shown.setAttribute("aria-hidden", "true"); shown.tabIndex = -1;
+    setTimeout(() => { if (shown.classList.contains("stage") && !WF.loading) shown.src = "about:blank"; }, 1000);
+    WF.loading = false; WF.loadedAt = Date.now(); planWidget(); renderAutoStatus();
+  };
+  stage.onload = () => { if (stage.src !== "about:blank") setTimeout(swap, 400); };   // give its scripts a beat to draw
+  WF.timer = setTimeout(swap, 20000);                                                    // never hang on a slow load
+  stage.src = u;
+  renderAutoStatus();
+}
+function planWidget(){
+  const mins = +S.widgetAuto || 0;
+  WF.next = 0; WF.nextKind = "";
+  if (!mins || !WF.loadedAt){ renderAutoStatus(); return; }
+  const now = Date.now(), base = WF.loadedAt;
+  let next = base + mins*60e3, kind = "bg";
+  EVENTS.forEach(e => {
+    if (e.country !== "USD" || e.impact === "Holiday" || isSpeech(e.title)) return;
+    const t = e._d.getTime();
+    RELEASE_LAGS.forEach(l => { const x = t + l; if (x > base && x > now - 5e3 && x < next){ next = x; kind = "release"; } });
+  });
+  WF.next = next; WF.nextKind = kind;
+  renderAutoStatus();
+}
+function widgetAutoCheck(){
+  if (!WF.next || curView !== "live" || WF.loading || document.hidden) return;
+  const now = Date.now();
+  if (now < WF.next) return;
+  // a routine reload waits while the mouse is on the calendar (so it doesn't jump while you read), up to 10 min
+  if (WF.nextKind === "bg" && WF.hover && now - WF.loadedAt < 10*60e3) return;
+  loadWidget(widgetUrl());
+}
+function renderAutoStatus(){
+  const txt = $("#wAuTxt"), dot = $("#wAuDot"); if (!txt || !S) return;
+  const tz = S.timezone, hms = d => fmt(tz,{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(d).replace(/^24/,"00");
+  const upd = WF.loadedAt ? `<b>UPDATED</b> ${hms(new Date(WF.loadedAt))}` : "";
+  let tail = "";
+  if (WF.loading){ dot.className = "dot warn"; txt.innerHTML = "Updating…"; return; }
+  if (!+S.widgetAuto){ dot.className = "dot"; tail = "auto-update off"; }
+  else {
+    dot.className = "dot live";
+    const left = WF.next - Date.now();
+    if (!WF.next) tail = "";
+    else if (left <= 0 && WF.hover && WF.nextKind === "bg") tail = "paused · mouse on calendar";
+    else { const s = Math.max(0, Math.ceil(left/1000)); tail = `<b>NEXT</b> ${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}${WF.nextKind === "release" ? " · release" : ""}`; }
+  }
+  txt.innerHTML = [upd, tail].filter(Boolean).join(" · ");
+}
 function renderLive(force){
   $("#frame").classList.toggle("dark", !!S.widgetDark);
+  $$("#wCalSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === S.widgetCalType));
   if (curView !== "live") return;
   const u = widgetUrl();
-  if (force || u !== lastWidgetUrl){ $("#ifr").src = u; lastWidgetUrl = u; }
+  if (force || u !== WF.url) loadWidget(u); else planWidget();
 }
 
 /* ====================================================================== */
@@ -1726,7 +1812,11 @@ function wire(){
   $("#testAlert").onclick = () => Backend.testAlert();
   $("#resetBtn").onclick = resetDefaults;
   $("#refreshBtn").onclick = () => refresh(true);
-  $("#popBtn").onclick = () => Backend.popout(widgetUrl());
+  $("#popBtn").onclick = () => Backend.popout(widgetUrl(true));
+  $("#wCalSeg").onclick = e => { const b = e.target.closest("button"); if (b && b.dataset.v !== S.widgetCalType) change(() => S.widgetCalType = b.dataset.v); };
+  $("#wReload").onclick = () => { if (curView === "live") loadWidget(widgetUrl()); };
+  $("#ifrCard").addEventListener("mouseenter", () => { WF.hover = true; });
+  $("#ifrCard").addEventListener("mouseleave", () => { WF.hover = false; });
   $("#invLink").onclick = e => { e.preventDefault(); Backend.open("https://www.investing.com/"); };
   document.addEventListener("click", () => { closeDrops(); toggleAlertsPop(false); });
   document.addEventListener("keydown", e => {
@@ -1756,7 +1846,7 @@ async function refresh(force){
   } catch(err){ FEED = {status:"offline", error:String(err)}; }
   b.classList.remove("spin");
   pruneAlerts(); renderAll(); syncSchedule(); pollActuals(); loadFedcal();
-  if (curView === "live" && force) renderLive(true);
+  if (curView === "live" && force) renderLive(true); else planWidget();   // new release times
 }
 function scheduleAuto(){ clearInterval(autoTimer); if (S.autoRefreshMin > 0) autoTimer = setInterval(() => refresh(false), S.autoRefreshMin*60e3); }
 function renderLiveAlerts(){
