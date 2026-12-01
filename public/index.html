@@ -172,6 +172,8 @@ body:not(.v-live) .live-only{display:none}
 .ddb .car{width:10px;height:10px;color:var(--mute)}
 .ddp{position:absolute;top:36px;left:0;min-width:210px;background:var(--panel2);border:1px solid var(--line2);box-shadow:0 14px 40px var(--shadow);z-index:40;display:none;padding:4px 0}
 .dd.open .ddp{display:block}
+.ddp.long{max-height:min(380px,60vh);overflow-y:auto}
+.ddp .grp{padding:8px 12px 4px;font:600 10.5px var(--cond);letter-spacing:1.6px;text-transform:uppercase;color:var(--mute);border-top:1px solid var(--line);margin-top:4px}
 .ddp .acts{display:flex;gap:14px;padding:6px 12px 8px;border-bottom:1px solid var(--line);margin-bottom:4px}
 .ddp .acts a{font:600 11px var(--cond);letter-spacing:1.6px;color:var(--dim);cursor:pointer;text-transform:uppercase}
 .ddp .acts a:hover{color:var(--amber)}
@@ -453,8 +455,6 @@ tr.det td{padding:0;background:var(--detbg);border-bottom:1px solid var(--line2)
 .frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#fff}
 .frame iframe.stage{visibility:hidden;pointer-events:none}
 .wbar{display:flex;align-items:center;gap:12px;padding:0 0 8px;flex-wrap:wrap}
-.wbar .seg2{grid-template-columns:1fr 1fr;width:220px}
-.wbar .seg2 button{padding:7px 2px}
 .wbar .au{margin-left:auto;display:flex;align-items:center;gap:8px;font:500 11px var(--mono);color:var(--mute);white-space:nowrap}
 .wbar .au b{color:var(--dim);font-weight:500}
 .wbar .au .ib{width:28px;height:28px}
@@ -738,7 +738,9 @@ tr.det td{padding:0;background:var(--detbg);border-bottom:1px solid var(--line2)
       </div>
       <h4 class="live-only">Live widget</h4>
       <div class="sf live-only"><label>Range</label><div class="dd" id="ddWCal"></div></div>
+      <div class="sf live-only"><label>Countries</label><div class="dd" id="ddWCty"></div></div>
       <div class="sf live-only"><label>Importance</label><div class="dd" id="ddWImp"></div></div>
+      <div class="sf live-only"><label>Categories</label><div class="dd" id="ddWCat"></div></div>
       <div class="sf live-only"><label>Auto-update</label><div class="dd" id="ddWAuto"></div></div>
       <div class="sf live-only"><label>Theme</label><div class="dd" id="ddWTheme"></div></div>
       <div class="sf live-only"><label>Window</label><button class="wbtn" id="popBtn" title="Open the widget in its own window">
@@ -772,7 +774,6 @@ tr.det td{padding:0;background:var(--detbg);border-bottom:1px solid var(--line2)
       <div class="livegrid">
         <div class="frame" id="frame">
           <div class="wbar">
-            <div class="seg2" id="wCalSeg"><button data-v="day">Today</button><button data-v="week">This week</button></div>
             <div class="au"><span class="dot" id="wAuDot"></span><span id="wAuTxt">—</span>
               <button class="ib" id="wReload" title="Reload the calendar now">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/></svg></button></div>
@@ -933,7 +934,12 @@ const INVERSE = ["unemployment","jobless","claims","cpi","ppi","pce","inflation"
 const CLOCKS = [["NEW YORK","America/New_York","home"],["CHICAGO","America/Chicago","cx"],["LONDON","Europe/London",""],["TOKYO","Asia/Tokyo","cx"]];
 const IMPACT_RANK = {High:3, Medium:2, Low:1, Holiday:0};
 const INVESTING_TZ = {"America/New_York":8};
-const FILTER_KEYS = ["range","impacts","currencies","categories","hidePast","hideSpeeches","widgetCalType","widgetImportance","widgetDark","widgetAuto"];
+// Investing.com widget country IDs (from the widget's own filter form). Majors first, then A-Z.
+const W_MAJORS = [[5,"United States"],[72,"Euro Zone"],[4,"United Kingdom"],[17,"Germany"],[22,"France"],[35,"Japan"],[37,"China"],[6,"Canada"],[25,"Australia"],[43,"New Zealand"],[12,"Switzerland"]];
+const W_OTHERS = [[95,"Albania"],[86,"Angola"],[29,"Argentina"],[54,"Austria"],[114,"Azerbaijan"],[145,"Bahrain"],[47,"Bangladesh"],[34,"Belgium"],[8,"Bermuda"],[174,"Bosnia-Herzegovina"],[163,"Botswana"],[32,"Brazil"],[70,"Bulgaria"],[232,"Cayman Islands"],[27,"Chile"],[122,"Colombia"],[15,"Costa Rica"],[78,"Cote D'Ivoire"],[113,"Croatia"],[107,"Cyprus"],[55,"Czech Republic"],[24,"Denmark"],[121,"Ecuador"],[59,"Egypt"],[89,"Estonia"],[71,"Finland"],[74,"Ghana"],[51,"Greece"],[39,"Hong Kong"],[93,"Hungary"],[106,"Iceland"],[14,"India"],[48,"Indonesia"],[66,"Iraq"],[33,"Ireland"],[23,"Israel"],[10,"Italy"],[119,"Jamaica"],[92,"Jordan"],[102,"Kazakhstan"],[57,"Kenya"],[94,"Kuwait"],[204,"Kyrgyzstan"],[97,"Latvia"],[68,"Lebanon"],[96,"Lithuania"],[103,"Luxembourg"],[111,"Malawi"],[42,"Malaysia"],[109,"Malta"],[188,"Mauritius"],[7,"Mexico"],[139,"Mongolia"],[247,"Montenegro"],[105,"Morocco"],[82,"Mozambique"],[172,"Namibia"],[21,"Netherlands"],[20,"Nigeria"],[60,"Norway"],[87,"Oman"],[44,"Pakistan"],[193,"Palestinian Territory"],[148,"Paraguay"],[125,"Peru"],[45,"Philippines"],[53,"Poland"],[38,"Portugal"],[170,"Qatar"],[100,"Romania"],[56,"Russia"],[80,"Rwanda"],[52,"Saudi Arabia"],[238,"Serbia"],[36,"Singapore"],[90,"Slovakia"],[112,"Slovenia"],[110,"South Africa"],[11,"South Korea"],[26,"Spain"],[162,"Sri Lanka"],[9,"Sweden"],[46,"Taiwan"],[85,"Tanzania"],[41,"Thailand"],[202,"Tunisia"],[63,"Türkiye"],[123,"Uganda"],[61,"Ukraine"],[143,"United Arab Emirates"],[180,"Uruguay"],[168,"Uzbekistan"],[138,"Venezuela"],[178,"Vietnam"],[84,"Zambia"],[75,"Zimbabwe"]];
+const W_COUNTRY = Object.fromEntries(W_MAJORS.concat(W_OTHERS));
+const W_CATS = {_employment:"Employment",_economicActivity:"Economic Activity",_inflation:"Inflation",_credit:"Credit",_centralBanks:"Central Banks",_confidenceIndex:"Confidence Index",_balance:"Balance",_Bonds:"Bonds"};
+const FILTER_KEYS = ["range","impacts","currencies","categories","hidePast","hideSpeeches","widgetCalType","widgetImportance","widgetDark","widgetAuto","widgetCountries","widgetCategories"];
 
 /* ====================================================================== */
 /*  State                                                                 */
@@ -956,7 +962,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 /* ---------- backend: the site's own /api plus browser storage ---------- */
-const APP_VERSION = "4.1.0";
+const APP_VERSION = "4.2.0";
 const LOCAL_FILE = location.protocol === "file:";       // opened straight from disk: preview with sample data
 const LS = { get(k,d){ try{ const v = JSON.parse(localStorage.getItem(k)); return v ?? d; }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
 let SCHEDULE = [];
@@ -1001,7 +1007,7 @@ function fallbackDefaults(){
 function baseDefaults(){
   return {view:"live",laLevel:"med",timezone:"America/New_York",currencies:["USD"],impacts:["High","Medium","Holiday"],
     range:"week",categories:[],hidePast:false,hideSpeeches:false,compact:false,autoRefreshMin:15,onTop:false,
-    widgetCalType:"week",widgetImportance:[1,2,3],widgetDark:true,widgetAuto:2,
+    widgetCalType:"week",widgetImportance:[1,2,3],widgetDark:true,widgetAuto:2,widgetCountries:[5],widgetCategories:Object.keys(W_CATS),
     alertLead:5,alertAtRelease:true,alertAutoHigh:false,alertSound:true,alertNative:false,alertActual:true};
 }
 
@@ -1039,8 +1045,8 @@ function makeDrop(id, cfg){
   const root = document.getElementById(id);
   root.innerHTML = `<button class="ddb"><span class="val"></span>
     <svg class="car" viewBox="0 0 10 10"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
-    <div class="ddp">${cfg.single || cfg.actions === false ? "" : `<div class="acts"><a data-a="all">All</a>${cfg.noneLabel ? `<a data-a="none">${cfg.noneLabel}</a>` : ""}</div>`}
-    ${cfg.options.map(o => `<button class="opt${cfg.single ? " radio" : ""}" data-v="${esc(o.v)}"><span class="cb"></span>${o.html || esc(o.v)}</button>`).join("")}</div>`;
+    <div class="ddp${cfg.long ? " long" : ""}">${cfg.single || cfg.actions === false ? "" : `<div class="acts"><a data-a="all">All</a>${cfg.noneLabel ? `<a data-a="none">${cfg.noneLabel}</a>` : ""}</div>`}
+    ${cfg.options.map(o => `${o.group ? `<div class="grp">${esc(o.group)}</div>` : ""}<button class="opt${cfg.single ? " radio" : ""}" data-v="${esc(o.v)}"><span class="cb"></span>${o.html || esc(o.v)}</button>`).join("")}</div>`;
   root.querySelector(".ddb").onclick = e => { e.stopPropagation(); const open = !root.classList.contains("open"); closeDrops(); toggleAlertsPop(false); root.classList.toggle("open", open); };
   root.querySelector(".ddp").onclick = e => {
     e.stopPropagation();
@@ -1074,10 +1080,12 @@ function buildDrops(){
     get:() => [S.range], set:v => S.range = v[0],
     summary:s => RANGES[s[0]], isDefault:s => s[0] === D().range
   });
+  const WCAL = {day:"Today", week:"This week", pick:"Other dates"};
   makeDrop("ddWCal", {
-    single:true, options:[{v:"day",html:"Today"},{v:"week",html:"This week"}],
+    single:true, options:[{v:"day",html:"Today"},{v:"week",html:"This week"},
+      {v:"pick",html:"Other dates <small style=\"color:var(--mute)\">· yesterday, tomorrow, date picker</small>"}],
     get:() => [S.widgetCalType], set:v => S.widgetCalType = v[0],
-    summary:s => s[0] === "day" ? "Today" : "This week", isDefault:s => s[0] === D().widgetCalType
+    summary:s => WCAL[s[0]] || "This week", isDefault:s => s[0] === D().widgetCalType
   });
   makeDrop("ddWTheme", {
     single:true, options:[{v:"dark",html:"Dark (matches the app)"},{v:"light",html:"Light (original)"}],
@@ -1119,6 +1127,22 @@ function buildDrops(){
     get:() => S.widgetImportance.map(String), set:v => S.widgetImportance = (v.length ? v : ["3"]).map(Number).sort(),
     summary:s => s.length === 3 ? "All levels" : s.slice().sort().reverse().map(x => ({3:"High",2:"Med",1:"Low"})[x]).join(" · "),
     isDefault:s => s.length === 3
+  });
+  const cname = c => c === 5 ? "US" : c === 4 ? "UK" : W_COUNTRY[c];
+  makeDrop("ddWCty", {
+    long:true, noneLabel:"US only",
+    options:W_MAJORS.map(([v,n], i) => ({v:String(v), html:esc(n), group:i === 0 ? "Major" : ""}))
+      .concat(W_OTHERS.map(([v,n], i) => ({v:String(v), html:esc(n), group:i === 0 ? "All others" : ""}))),
+    get:() => S.widgetCountries.map(String), set:v => S.widgetCountries = v.length ? v.map(Number) : [5],
+    summary:s => { const c = s.map(Number); return c.length === 1 ? W_COUNTRY[c[0]] : c.length <= 3 ? c.map(cname).join(" · ") : `${cname(c[0])} +${c.length-1}`; },
+    isDefault:s => JSON.stringify(s.map(Number)) === JSON.stringify(D().widgetCountries.map(Number))
+  });
+  makeDrop("ddWCat", {
+    noneLabel:"Clear",
+    options:Object.keys(W_CATS).map(v => ({v, html:W_CATS[v]})),
+    get:() => S.widgetCategories, set:v => S.widgetCategories = v.length ? v : Object.keys(W_CATS),
+    summary:s => s.length === Object.keys(W_CATS).length ? "All categories" : s.length <= 2 ? s.map(x => W_CATS[x]).join(" · ") : `${s.length} categories`,
+    isDefault:s => s.length === Object.keys(W_CATS).length
   });
   const AUTO = {"1":"Every minute","2":"Every 2 min","5":"Every 5 min","0":"Off"};
   makeDrop("ddWAuto", {
@@ -1597,9 +1621,11 @@ function widgetUrl(full){
     columns:"exc_flags,exc_currency,exc_importance,exc_actual,exc_forecast,exc_previous",
     // Embedded, the app owns the range + importance: Investing's own Today/Week buttons and Filters box
     // are hidden because anything picked inside the widget is lost on every reload. The pop-out keeps them.
-    features: full ? "datepicker,timezone,timeselector,filters" : "timezone",
-    category:"_employment,_economicActivity,_inflation,_credit,_centralBanks,_confidenceIndex,_balance,_Bonds",
-    countries:"5", calType:S.widgetCalType, lang:"1"
+    // "Other dates" shows Investing's own date buttons + picker; their clicks keep these filters because
+    // the Filters box (which would override them) stays hidden.
+    features: full ? "datepicker,timezone,timeselector,filters" : S.widgetCalType === "pick" ? "datepicker,timezone,timeselector" : "timezone",
+    category:S.widgetCategories.join(","),
+    countries:S.widgetCountries.join(","), calType:S.widgetCalType === "week" ? "week" : "day", lang:"1"
   });
   if (S.widgetImportance.length < 3) p.set("importance", S.widgetImportance.join(","));
   if (INVESTING_TZ[S.timezone]) p.set("timeZone", INVESTING_TZ[S.timezone]);
@@ -1627,7 +1653,7 @@ function loadWidget(u){
   renderAutoStatus();
 }
 function planWidget(){
-  const mins = +S.widgetAuto || 0;
+  const mins = S.widgetCalType === "pick" ? 0 : +S.widgetAuto || 0;
   WF.next = 0; WF.nextKind = "";
   if (!mins || !WF.loadedAt){ renderAutoStatus(); return; }
   const now = Date.now(), base = WF.loadedAt;
@@ -1654,7 +1680,8 @@ function renderAutoStatus(){
   const upd = WF.loadedAt ? `<b>UPDATED</b> ${hms(new Date(WF.loadedAt))}` : "";
   let tail = "";
   if (WF.loading){ dot.className = "dot warn"; txt.innerHTML = "Updating…"; return; }
-  if (!+S.widgetAuto){ dot.className = "dot"; tail = "auto-update off"; }
+  if (S.widgetCalType === "pick"){ dot.className = "dot warn"; tail = "auto-update paused · pick dates in the calendar"; }
+  else if (!+S.widgetAuto){ dot.className = "dot"; tail = "auto-update off"; }
   else {
     dot.className = "dot live";
     const left = WF.next - Date.now();
@@ -1666,7 +1693,6 @@ function renderAutoStatus(){
 }
 function renderLive(force){
   $("#frame").classList.toggle("dark", !!S.widgetDark);
-  $$("#wCalSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === S.widgetCalType));
   if (curView !== "live") return;
   const u = widgetUrl();
   if (force || u !== WF.url) loadWidget(u); else planWidget();
@@ -1813,7 +1839,6 @@ function wire(){
   $("#resetBtn").onclick = resetDefaults;
   $("#refreshBtn").onclick = () => refresh(true);
   $("#popBtn").onclick = () => Backend.popout(widgetUrl(true));
-  $("#wCalSeg").onclick = e => { const b = e.target.closest("button"); if (b && b.dataset.v !== S.widgetCalType) change(() => S.widgetCalType = b.dataset.v); };
   $("#wReload").onclick = () => { if (curView === "live") loadWidget(widgetUrl()); };
   $("#ifrCard").addEventListener("mouseenter", () => { WF.hover = true; });
   $("#ifrCard").addEventListener("mouseleave", () => { WF.hover = false; });
@@ -1938,7 +1963,10 @@ function renderAll(){ if (!S) return; const rows = renderTable(); renderKpis(row
 function normalize(s){
   const d = DEFAULTS || fallbackDefaults();
   const o = Object.assign({}, d, s || {});
-  ["currencies","impacts","categories","widgetImportance"].forEach(k => { if (!Array.isArray(o[k])) o[k] = clone(d[k]); });
+  ["currencies","impacts","categories","widgetImportance","widgetCountries","widgetCategories"].forEach(k => { if (!Array.isArray(o[k])) o[k] = clone(d[k]); });
+  o.widgetCountries = o.widgetCountries.map(Number).filter(c => W_COUNTRY[c]); if (!o.widgetCountries.length) o.widgetCountries = [5];
+  o.widgetCategories = o.widgetCategories.filter(c => W_CATS[c]); if (!o.widgetCategories.length) o.widgetCategories = Object.keys(W_CATS);
+  if (!["day","week","pick"].includes(o.widgetCalType)) o.widgetCalType = "week";
   o.currencies = o.currencies.filter(c => CURRENCIES.includes(c)); if (!o.currencies.length) o.currencies = ["USD"];
   delete o.window;
   return o;
