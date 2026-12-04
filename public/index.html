@@ -1969,10 +1969,11 @@ const NEWS_FEEDS = [
   {v:"all",   label:"All markets", cfg:{feedMode:"all_symbols"}},
   {v:"stock", label:"Stocks",      cfg:{feedMode:"market", market:"stock"}},
   {v:"index", label:"Indices",     cfg:{feedMode:"market", market:"index"}},
-  {v:"SPY",   label:"SPY",         cfg:{feedMode:"symbol", symbol:"AMEX:SPY"}},
-  {v:"QQQ",   label:"QQQ",         cfg:{feedMode:"symbol", symbol:"NASDAQ:QQQ"}},
-  {v:"IWM",   label:"IWM",         cfg:{feedMode:"symbol", symbol:"AMEX:IWM"}},
-  {v:"DIA",   label:"DIA",         cfg:{feedMode:"symbol", symbol:"AMEX:DIA"}}
+  // TradingView has no Top Stories for ETFs (SPY, QQQ...) or the Russell 2000,
+  // so per-symbol feeds use the indexes themselves (all checked Dec 2026).
+  {v:"SPX",   label:"S&P 500",     cfg:{feedMode:"symbol", symbol:"SP:SPX"}},
+  {v:"NDX",   label:"Nasdaq 100",  cfg:{feedMode:"symbol", symbol:"NASDAQ:NDX"}},
+  {v:"DJI",   label:"Dow",         cfg:{feedMode:"symbol", symbol:"DJ:DJI"}}
 ];
 function loadNews(){
   const box = $("#newsWidget"), sel = $("#newsFeed"); if (!box || !sel) return;
