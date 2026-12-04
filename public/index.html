@@ -414,19 +414,36 @@ tr.det td{padding:0;background:var(--detbg);border-bottom:1px solid var(--line2)
 [data-chrome="accent"] .colh .cnt,[data-chrome="accent"] .colh .chev2{color:var(--ch-dim)}
 
 /* live layout: calendar + right panel */
-.livegrid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(560px,700px) minmax(300px,1fr);gap:0}
+.livegrid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(560px,700px) minmax(300px,1fr);gap:0;container-type:inline-size}
 .livegrid .frame{min-width:0}
-.rpanel{min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px;padding:12px 14px 12px 0}
-.kgrid{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line2);border-bottom:0}
-.kgrid .kpi{border-bottom:1px solid var(--line2);padding:10px 14px}
-.kgrid .kpi:nth-child(2n){border-right:0}
+/* right panel: stat tiles in one row, then Markets | News side by side */
+.rpanel{min-width:0;min-height:0;display:grid;grid-template-columns:460px minmax(300px,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px;padding:12px 14px 12px 0}
+.kgrid{grid-column:1/-1;display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr;border:1px solid var(--line2)}
+.kgrid .kpi{padding:10px 14px}
 .kgrid .kpi .row{flex-direction:column;align-items:flex-start;gap:1px}
 .kgrid .kpi .v{font-size:24px}
-.mkts{flex:1;min-height:340px;display:flex;flex-direction:column;border:1px solid var(--line2);background:var(--panel)}
+.mkts{min-width:0;min-height:340px;display:flex;flex-direction:column;border:1px solid var(--line2);background:var(--panel)}
 .mkh{display:flex;align-items:baseline;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line2);font:700 12px var(--cond);letter-spacing:2px;text-transform:uppercase;color:var(--text)}
-.mkh small{font:500 10.5px var(--sans);letter-spacing:0;text-transform:none;color:var(--mute)}
-.mkw{flex:1;min-height:0;position:relative}
+.mkh small{font:500 10.5px var(--sans);letter-spacing:0;text-transform:none;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.mkh select{margin-left:auto;align-self:center;background:var(--bg2);border:1px solid var(--line2);color:var(--text);padding:3px 6px;font:500 11px var(--mono);letter-spacing:0;text-transform:none;outline:none;cursor:pointer}
+.mkh select:focus{border-color:var(--amber)}
+.mkw{flex:1;min-height:0;position:relative;overflow:hidden}
 .mkw .tradingview-widget-container{position:absolute;inset:0;display:flex;flex-direction:column}
+/* Markets: TradingView's quotes table has no column setting, so the frame is drawn
+   wider than the panel and the extra columns (Open, High, Low, Prev: 75px each)
+   fall outside it. !important because TradingView sets width:100% inline. */
+#mktWidget{--mk-cut:300px}
+#mktWidget .tradingview-widget-container{right:auto!important;width:calc(100% + var(--mk-cut))!important}
+#mktWidget .tradingview-widget-copyright{width:calc(100% - var(--mk-cut))}
+@media (max-width:640px){ #mktWidget{--mk-cut:0px} }
+/* too narrow for Markets (460) + News (300) side by side: tiles 2x2, Markets then News stacked */
+@container (max-width:1480px){
+  .rpanel{grid-template-columns:minmax(0,1fr);grid-template-rows:none;overflow-y:auto}
+  .kgrid{grid-template-columns:1fr 1fr}
+  .kgrid .kpi:nth-child(-n+2){border-bottom:1px solid var(--line2)}
+  .kgrid .kpi:nth-child(2){border-right:0}
+  .mkts.news{min-height:480px}
+}
 .mkw .tradingview-widget-container__widget{flex:1;min-height:0}
 .mkw .tradingview-widget-copyright{padding:5px 10px;font:500 10.5px var(--sans);color:var(--mute);border-top:1px solid var(--line)}
 .mkw .tradingview-widget-copyright a{color:var(--dim);text-decoration:none}
@@ -787,13 +804,18 @@ tr.det td{padding:0;background:var(--detbg);border-bottom:1px solid var(--line2)
         <aside class="rpanel">
           <div class="kpis kgrid">
             <div class="kpi next"><h5>Next high impact</h5><div class="row"><div class="v" id="kNextT">--:--:--</div><div class="s" id="kNextN">—</div></div></div>
-            <div class="kpi"><h5>High impact · week</h5><div class="row"><div class="v" id="kHigh">0</div><div class="s" id="kHighS">—</div></div></div>
             <div class="kpi click" id="kAlerts" title="Manage alerts"><h5>Alerts armed</h5><div class="row"><div class="v" id="kAl">0</div><div class="s" id="kAlS">—</div></div></div>
+            <div class="kpi"><h5>High impact · week</h5><div class="row"><div class="v" id="kHigh">0</div><div class="s" id="kHighS">—</div></div></div>
             <div class="kpi"><h5><span class="dot" id="kDot"></span>Feed</h5><div class="row"><div class="v" id="kFeed">—</div><div class="s" id="kFeedS">—</div></div></div>
           </div>
           <div class="mkts">
             <div class="mkh"><span>Markets</span><small>via TradingView · ETF quotes may be delayed</small></div>
             <div class="mkw" id="mktWidget"></div>
+          </div>
+          <div class="mkts news">
+            <div class="mkh"><span>News</span><small>via TradingView</small>
+              <select id="newsFeed" title="Choose which news to show"></select></div>
+            <div class="mkw" id="newsWidget"></div>
           </div>
         </aside>
       </div>
@@ -1942,6 +1964,35 @@ function loadMarkets(){
     isTransparent:true, colorTheme: light ? "light" : "dark", locale:"en", backgroundColor: light ? "#ffffff" : "rgba(0,0,0,0)"});
   box.querySelector(".tradingview-widget-container").appendChild(sc);
 }
+/* ---------- news feed (TradingView free Top Stories widget) ---------- */
+const NEWS_FEEDS = [
+  {v:"all",   label:"All markets", cfg:{feedMode:"all_symbols"}},
+  {v:"stock", label:"Stocks",      cfg:{feedMode:"market", market:"stock"}},
+  {v:"index", label:"Indices",     cfg:{feedMode:"market", market:"index"}},
+  // TradingView has no Top Stories for ETFs (SPY, QQQ...) or the Russell 2000,
+  // so per-symbol feeds use the indexes themselves (all checked Dec 2026).
+  {v:"SPX",   label:"S&P 500",     cfg:{feedMode:"symbol", symbol:"SP:SPX"}},
+  {v:"NDX",   label:"Nasdaq 100",  cfg:{feedMode:"symbol", symbol:"NASDAQ:NDX"}},
+  {v:"DJI",   label:"Dow",         cfg:{feedMode:"symbol", symbol:"DJ:DJI"}}
+];
+function loadNews(){
+  const box = $("#newsWidget"), sel = $("#newsFeed"); if (!box || !sel) return;
+  if (!sel.options.length){
+    sel.innerHTML = NEWS_FEEDS.map(f => `<option value="${f.v}">${f.label}</option>`).join("");
+    sel.value = NEWS_FEEDS.some(f => f.v === LS.get("mtec_news")) ? LS.get("mtec_news") : "all";
+    sel.addEventListener("change", () => { LS.set("mtec_news", sel.value); loadNews(); });
+  }
+  const feed = NEWS_FEEDS.find(f => f.v === sel.value) || NEWS_FEEDS[0];
+  const light = document.documentElement.dataset.theme === "light";
+  box.innerHTML = `<div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
+    <div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/news-flow/" rel="noopener nofollow" target="_blank"><span class="blue-text">Top stories by TradingView</span></a></div></div>`;
+  const sc = document.createElement("script");
+  sc.src = "https://s3.tradingview.com/external-embedding/embed-widget-timeline.js";
+  sc.async = true;
+  sc.text = JSON.stringify(Object.assign({width:"100%", height:"100%", displayMode:"regular",
+    isTransparent:true, colorTheme: light ? "light" : "dark", locale:"en"}, feed.cfg));
+  box.querySelector(".tradingview-widget-container").appendChild(sc);
+}
 function renderLiveWatch(){
   const box = $("#liveWatch"); if (!box || !S) return;
   const tz = S.timezone, now = Date.now();
@@ -2011,7 +2062,7 @@ async function boot(){
   if (!NATIVE){ $("#nativeSw").disabled = true; $("#nativeNote").textContent = "not supported in this browser"; }
   else if (S.alertNative && Notification.permission !== "granted"){ S.alertNative = false; }
   buildDrops(); wire(); syncControls(); renderClocks(); renderAll(); renderLive();
-  renderFredStatus(); showHelpTab(platform()); syncInstall(); syncCols(); loadMarkets();
+  renderFredStatus(); showHelpTab(platform()); syncInstall(); syncCols(); loadMarkets(); loadNews();
   await refresh(false);
   scheduleAuto();
   setInterval(tick, 1000);
