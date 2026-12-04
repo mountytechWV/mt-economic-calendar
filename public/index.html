@@ -417,7 +417,7 @@ tr.det td{padding:0;background:var(--detbg);border-bottom:1px solid var(--line2)
 .livegrid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(560px,700px) minmax(300px,1fr);gap:0;container-type:inline-size}
 .livegrid .frame{min-width:0}
 /* right panel: stat tiles in one row, then Markets | News side by side */
-.rpanel{min-width:0;min-height:0;display:grid;grid-template-columns:minmax(380px,460px) minmax(280px,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px;padding:12px 14px 12px 0}
+.rpanel{min-width:0;min-height:0;display:grid;grid-template-columns:460px minmax(300px,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px;padding:12px 14px 12px 0}
 .kgrid{grid-column:1/-1;display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr;border:1px solid var(--line2)}
 .kgrid .kpi{padding:10px 14px}
 .kgrid .kpi .row{flex-direction:column;align-items:flex-start;gap:1px}
@@ -430,13 +430,14 @@ tr.det td{padding:0;background:var(--detbg);border-bottom:1px solid var(--line2)
 .mkw{flex:1;min-height:0;position:relative;overflow:hidden}
 .mkw .tradingview-widget-container{position:absolute;inset:0;display:flex;flex-direction:column}
 /* Markets: TradingView's quotes table has no column setting, so the frame is drawn
-   wider than the panel and the extra columns (Open, High, Low, Prev) fall outside it.
-   --mk-cut is the width of those hidden columns; tune it if a column peeks through. */
-#mktWidget{--mk-cut:316px}
-#mktWidget .tradingview-widget-container{right:auto;width:calc(100% + var(--mk-cut))}
+   wider than the panel and the extra columns (Open, High, Low, Prev: 75px each)
+   fall outside it. !important because TradingView sets width:100% inline. */
+#mktWidget{--mk-cut:300px}
+#mktWidget .tradingview-widget-container{right:auto!important;width:calc(100% + var(--mk-cut))!important}
 #mktWidget .tradingview-widget-copyright{width:calc(100% - var(--mk-cut))}
-/* right panel narrower than ~680px: tiles 2x2, Markets then News stacked (scrolls) */
-@container (max-width:1380px){
+@media (max-width:640px){ #mktWidget{--mk-cut:0px} }
+/* too narrow for Markets (460) + News (300) side by side: tiles 2x2, Markets then News stacked */
+@container (max-width:1480px){
   .rpanel{grid-template-columns:minmax(0,1fr);grid-template-rows:none;overflow-y:auto}
   .kgrid{grid-template-columns:1fr 1fr}
   .kgrid .kpi:nth-child(-n+2){border-bottom:1px solid var(--line2)}
