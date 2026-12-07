@@ -14,6 +14,8 @@
 //   onAccent    text color on top of the accent (white for dark accents, black for light ones)
 //   vars        optional overrides for any theme color (CSS variables)
 //   chrome      optional colored frame {header, ticker, kpi, side} around a light calendar
+//   news        News panel source: "fj" = live FinancialJuice headlines (with TradingView Top Stories
+//               as a second tab); anything else or missing = TradingView Top Stories only
 //   community   optional header button {label, url}
 //   credit      shown in Settings -> About (developer adds a second line)
 //   defaults    starting settings for new visitors (any key from the app's settings)
@@ -33,6 +35,7 @@ const BRANDS = {
     onAccent: "#000000",
     background: "#05070A",
     icons: { favicon: "/brands/mt/favicon.png", i192: "/brands/mt/icon-192.png", i512: "/brands/mt/icon-512.png" },
+    news: "fj",
     community: null,
     credit: "Built by MountyTech",
     creditUrl: "https://mountytechwv.github.io/apps/",
@@ -90,6 +93,7 @@ const BRANDS = {
       "--ch-field": "rgba(0,5,27,.55)", "--ch-field-text": "#F2EFFA", "--ch-field-hi": "#F7DA94",
     },
     icons: { favicon: "/brands/kt/icon-192.png", i192: "/brands/kt/icon-192.png", i512: "/brands/kt/icon-512.png" },
+    news: "fj",
     community: null,
     credit: "Kingdom Traders",
     creditUrl: "",

@@ -427,6 +427,28 @@ tr.det td{padding:0;background:var(--detbg);border-bottom:1px solid var(--line2)
 .mkh small{font:500 10.5px var(--sans);letter-spacing:0;text-transform:none;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .mkh select{margin-left:auto;align-self:center;background:var(--bg2);border:1px solid var(--line2);color:var(--text);padding:3px 6px;font:500 11px var(--mono);letter-spacing:0;text-transform:none;outline:none;cursor:pointer}
 .mkh select:focus{border-color:var(--amber)}
+.mkh select[hidden],.ntabs[hidden],.nlive[hidden],.mkw[hidden]{display:none}
+/* News: Live (FinancialJuice) | Top stories (TradingView) tabs */
+.ntabs{display:flex;align-self:center;border:1px solid var(--line2)}
+.ntabs button{background:none;border:0;color:var(--mute);font:600 10.5px var(--mono);letter-spacing:.5px;text-transform:uppercase;padding:3px 8px;cursor:pointer}
+.ntabs button+button{border-left:1px solid var(--line2)}
+.ntabs button.on{background:var(--amber);color:var(--on-accent)}
+.ntabs button:not(.on):hover{color:var(--text)}
+.nlive{flex:1;min-height:0;display:flex;flex-direction:column}
+.nl-list{flex:1;min-height:0;overflow-y:auto}
+.nl-item{display:grid;grid-template-columns:44px 1fr;gap:10px;padding:7px 12px;border-bottom:1px solid var(--line);color:var(--text);text-decoration:none;font:400 13px/1.35 var(--sans);border-left:3px solid transparent}
+.nl-item:hover{background:var(--rowhover,rgba(255,255,255,.03))}
+.nl-t{font:500 11px/1.6 var(--mono);color:var(--mute)}
+.nl-item.l1 .nl-h,.nl-item.l0 .nl-h{color:var(--dim)}
+.nl-item.l3{border-left-color:var(--down);background:rgba(var(--down-rgb),.07)}
+.nl-item.l3 .nl-h{color:var(--strong,var(--text));font-weight:600}
+.nl-badge{display:inline-block;margin-right:6px;padding:0 5px;font:700 9.5px/16px var(--mono);letter-spacing:.6px;background:var(--down);color:#fff;vertical-align:1px}
+.nl-item.fresh{animation:nlFresh 4s ease-out}
+@keyframes nlFresh{from{background:rgba(var(--accent-rgb),.22)}}
+.nl-empty{padding:18px 14px;color:var(--mute);font:400 12.5px var(--sans)}
+.nl-foot{display:flex;justify-content:space-between;gap:10px;padding:5px 10px;font:500 10.5px var(--sans);color:var(--mute);border-top:1px solid var(--line)}
+.nl-foot a{color:var(--dim);text-decoration:none}
+.nl-foot a:hover{color:var(--amber)}
 .mkw{flex:1;min-height:0;position:relative;overflow:hidden}
 .mkw .tradingview-widget-container{position:absolute;inset:0;display:flex;flex-direction:column}
 /* Markets: TradingView's quotes table has no column setting, so the frame is drawn
@@ -813,9 +835,20 @@ tr.det td{padding:0;background:var(--detbg);border-bottom:1px solid var(--line2)
             <div class="mkw" id="mktWidget"></div>
           </div>
           <div class="mkts news">
-            <div class="mkh"><span>News</span><small>via TradingView</small>
+            <div class="mkh"><span>News</span>
+              <div class="ntabs" id="newsTabs" hidden>
+                <button type="button" data-src="fj">Live</button><button type="button" data-src="tv">Top stories</button>
+              </div>
+              <small id="newsVia">via TradingView</small>
+              <select id="newsLevel" title="Which headlines to show" hidden>
+                <option value="3">Major only</option><option value="2">Important</option><option value="0">All</option>
+              </select>
               <select id="newsFeed" title="Choose which news to show"></select></div>
             <div class="mkw" id="newsWidget"></div>
+            <div class="nlive" id="newsLive" hidden>
+              <div class="nl-list" id="nlList"><div class="nl-empty">Loading headlines…</div></div>
+              <div class="nl-foot"><a href="https://www.financialjuice.com/home" target="_blank" rel="noopener">Headlines by FinancialJuice</a><span id="nlStatus"></span></div>
+            </div>
           </div>
         </aside>
       </div>
@@ -1975,13 +2008,14 @@ const NEWS_FEEDS = [
   {v:"NDX",   label:"Nasdaq 100",  cfg:{feedMode:"symbol", symbol:"NASDAQ:NDX"}},
   {v:"DJI",   label:"Dow",         cfg:{feedMode:"symbol", symbol:"DJ:DJI"}}
 ];
-function loadNews(){
+function loadTvNews(){
   const box = $("#newsWidget"), sel = $("#newsFeed"); if (!box || !sel) return;
   if (!sel.options.length){
     sel.innerHTML = NEWS_FEEDS.map(f => `<option value="${f.v}">${f.label}</option>`).join("");
     sel.value = NEWS_FEEDS.some(f => f.v === LS.get("mtec_news")) ? LS.get("mtec_news") : "all";
-    sel.addEventListener("change", () => { LS.set("mtec_news", sel.value); loadNews(); });
+    sel.addEventListener("change", () => { LS.set("mtec_news", sel.value); loadTvNews(); });
   }
+  box.dataset.done = "1";
   const feed = NEWS_FEEDS.find(f => f.v === sel.value) || NEWS_FEEDS[0];
   const light = document.documentElement.dataset.theme === "light";
   box.innerHTML = `<div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
@@ -1992,6 +2026,89 @@ function loadNews(){
   sc.text = JSON.stringify(Object.assign({width:"100%", height:"100%", displayMode:"regular",
     isTransparent:true, colorTheme: light ? "light" : "dark", locale:"en"}, feed.cfg));
   box.querySelector(".tradingview-widget-container").appendChild(sc);
+}
+
+/* ---------- live headlines (FinancialJuice via /api/news; brands with news:"fj") ---------- */
+// The server sorts each headline into a level: 3 major, 2 important, 1 normal, 0 noise.
+const NEWS_POLL_MS = 30e3;
+const newsState = { src: "tv", items: [], seen: null, timer: null, busy: false, at: 0 };
+const hasLiveNews = () => !!(window.BRAND && window.BRAND.news === "fj");
+
+function loadNews(){
+  if (!hasLiveNews()) { loadTvNews(); return; }       // LE and any brand without news:"fj"
+  const tabs = $("#newsTabs"), lvl = $("#newsLevel");
+  tabs.hidden = false;
+  lvl.value = ["3","2","0"].includes(LS.get("mtec_news_level")) ? LS.get("mtec_news_level") : "2";
+  lvl.addEventListener("change", () => { LS.set("mtec_news_level", lvl.value); renderLiveNews(); });
+  tabs.addEventListener("click", e => {
+    const b = e.target.closest("button[data-src]"); if (!b) return;
+    LS.set("mtec_news_src", b.dataset.src); showNewsSrc(b.dataset.src);
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && newsState.src === "fj" && Date.now() - newsState.at > NEWS_POLL_MS) fetchLiveNews();
+  });
+  showNewsSrc(LS.get("mtec_news_src") === "tv" ? "tv" : "fj");
+}
+
+function showNewsSrc(src){
+  newsState.src = src;
+  const live = src === "fj";
+  $$("#newsTabs button").forEach(b => b.classList.toggle("on", b.dataset.src === src));
+  $("#newsVia").textContent = live ? "via FinancialJuice" : "via TradingView";
+  $("#newsLevel").hidden = !live;
+  $("#newsFeed").hidden = live;
+  $("#newsLive").hidden = !live;
+  $("#newsWidget").hidden = live;
+  clearInterval(newsState.timer); newsState.timer = null;
+  if (live){
+    fetchLiveNews();
+    newsState.timer = setInterval(() => { if (!document.hidden) fetchLiveNews(); }, NEWS_POLL_MS);
+  } else if (!$("#newsWidget").dataset.done) loadTvNews();
+}
+
+async function fetchLiveNews(){
+  if (newsState.busy) return;
+  newsState.busy = true;
+  try {
+    const r = await fetch("/api/news", { cache: "no-store" });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok && !(d.items || []).length) throw new Error(d.error || `HTTP ${r.status}`);
+    newsState.items = d.items || [];
+    newsState.at = Date.now();
+    renderLiveNews();
+    setNewsStatus(d.status === "stale" ? "feed delayed" : "", d.fetched_at);
+  } catch (err) {
+    if (!newsState.items.length) $("#nlList").innerHTML = `<div class="nl-empty">Couldn't reach FinancialJuice right now. Trying again in 30 seconds.</div>`;
+    setNewsStatus("offline", null);
+  } finally { newsState.busy = false; }
+}
+
+function setNewsStatus(note, at){
+  const t = at ? new Date(at).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:false}) : "";
+  $("#nlStatus").textContent = [note, t && "updated " + t].filter(Boolean).join(" · ");
+}
+
+function newsTime(ts){
+  if (!ts) return "";
+  const d = new Date(ts), now = new Date();
+  const hm = d.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", hour12:false});
+  return d.toDateString() === now.toDateString() ? hm : d.toLocaleDateString([], {month:"short", day:"numeric"});
+}
+
+function renderLiveNews(){
+  const min = +($("#newsLevel").value || 2);
+  const list = $("#nlList");
+  const shown = newsState.items.filter(i => min === 0 || i.level >= min);
+  const first = newsState.seen === null;
+  const seen = newsState.seen || new Set();
+  if (!shown.length){
+    list.innerHTML = `<div class="nl-empty">${min === 3 ? "No major headlines in the latest 100. Switch to Important or All to see more." : "No headlines yet."}</div>`;
+  } else {
+    list.innerHTML = shown.map(i => `<a class="nl-item l${i.level}${!first && !seen.has(i.id) ? " fresh" : ""}" href="${esc(i.url)}" target="_blank" rel="noopener">
+      <span class="nl-t" title="${esc(i.ts ? new Date(i.ts).toLocaleString() : "")}">${newsTime(i.ts)}</span>
+      <span class="nl-h">${i.level === 3 ? '<span class="nl-badge">MAJOR</span>' : ""}${esc(i.title)}</span></a>`).join("");
+  }
+  newsState.seen = new Set(newsState.items.map(i => i.id));
 }
 function renderLiveWatch(){
   const box = $("#liveWatch"); if (!box || !S) return;
