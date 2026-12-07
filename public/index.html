@@ -2045,7 +2045,7 @@ function loadNews(){
   const tabs = $("#newsTabs"), lvl = $("#newsLevel");
   tabs.hidden = false;
   $("#newsVia").hidden = true;                          // the tab names already say the source
-  lvl.value = ["3","2","0"].includes(LS.get("mtec_news_level")) ? LS.get("mtec_news_level") : "2";
+  lvl.value = ["3","2","0"].includes(LS.get("mtec_news_level")) ? LS.get("mtec_news_level") : "0";   // new visitors start on All
   lvl.addEventListener("change", () => { LS.set("mtec_news_level", lvl.value); renderLiveNews(); });
   tabs.addEventListener("click", e => {
     const b = e.target.closest("button[data-src]"); if (!b) return;
