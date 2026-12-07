@@ -14,8 +14,8 @@
 //   onAccent    text color on top of the accent (white for dark accents, black for light ones)
 //   vars        optional overrides for any theme color (CSS variables)
 //   chrome      optional colored frame {header, ticker, kpi, side} around a light calendar
-//   news        News panel source: "fj" = live FinancialJuice headlines (with TradingView Top Stories
-//               as a second tab); anything else or missing = TradingView Top Stories only
+//   news        News panel: "fj" = tabs for live FinancialJuice and CNBC headlines plus TradingView Top Stories;
+//               anything else or missing = TradingView Top Stories only
 //   community   optional header button {label, url}
 //   credit      shown in Settings -> About (developer adds a second line)
 //   defaults    starting settings for new visitors (any key from the app's settings)

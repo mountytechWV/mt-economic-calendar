@@ -427,7 +427,7 @@ tr.det td{padding:0;background:var(--detbg);border-bottom:1px solid var(--line2)
 .mkh small{font:500 10.5px var(--sans);letter-spacing:0;text-transform:none;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .mkh select{margin-left:auto;align-self:center;background:var(--bg2);border:1px solid var(--line2);color:var(--text);padding:3px 6px;font:500 11px var(--mono);letter-spacing:0;text-transform:none;outline:none;cursor:pointer}
 .mkh select:focus{border-color:var(--amber)}
-.mkh select[hidden],.ntabs[hidden],.nlive[hidden],.mkw[hidden]{display:none}
+.mkh select[hidden],.mkh small[hidden],.ntabs[hidden],.nlive[hidden],.mkw[hidden]{display:none}
 /* News: Live (FinancialJuice) | Top stories (TradingView) tabs */
 .ntabs{display:flex;align-self:center;border:1px solid var(--line2)}
 .ntabs button{background:none;border:0;color:var(--mute);font:600 10.5px var(--mono);letter-spacing:.5px;text-transform:uppercase;padding:3px 8px;cursor:pointer}
@@ -439,7 +439,7 @@ tr.det td{padding:0;background:var(--detbg);border-bottom:1px solid var(--line2)
 .nl-item{display:grid;grid-template-columns:44px 1fr;gap:10px;padding:7px 12px;border-bottom:1px solid var(--line);color:var(--text);text-decoration:none;font:400 13px/1.35 var(--sans);border-left:3px solid transparent}
 .nl-item:hover{background:var(--rowhover,rgba(255,255,255,.03))}
 .nl-t{font:500 11px/1.6 var(--mono);color:var(--mute)}
-.nl-item.l1 .nl-h,.nl-item.l0 .nl-h{color:var(--dim)}
+.nl-list:not(.all-bright) .nl-item.l1 .nl-h,.nl-list:not(.all-bright) .nl-item.l0 .nl-h{color:var(--dim)}
 .nl-item.l3{border-left-color:var(--down);background:rgba(var(--down-rgb),.07)}
 .nl-item.l3 .nl-h{color:var(--strong,var(--text));font-weight:600}
 .nl-badge{display:inline-block;margin-right:6px;padding:0 5px;font:700 9.5px/16px var(--mono);letter-spacing:.6px;background:var(--down);color:#fff;vertical-align:1px}
@@ -837,7 +837,7 @@ tr.det td{padding:0;background:var(--detbg);border-bottom:1px solid var(--line2)
           <div class="mkts news">
             <div class="mkh"><span>News</span>
               <div class="ntabs" id="newsTabs" hidden>
-                <button type="button" data-src="fj">Live</button><button type="button" data-src="tv">Top stories</button>
+                <button type="button" data-src="fj">FinancialJuice</button><button type="button" data-src="cnbc">CNBC</button><button type="button" data-src="tv">Top stories</button>
               </div>
               <small id="newsVia">via TradingView</small>
               <select id="newsLevel" title="Which headlines to show" hidden>
@@ -847,7 +847,7 @@ tr.det td{padding:0;background:var(--detbg);border-bottom:1px solid var(--line2)
             <div class="mkw" id="newsWidget"></div>
             <div class="nlive" id="newsLive" hidden>
               <div class="nl-list" id="nlList"><div class="nl-empty">Loading headlines…</div></div>
-              <div class="nl-foot"><a href="https://www.financialjuice.com/home" target="_blank" rel="noopener">Headlines by FinancialJuice</a><span id="nlStatus"></span></div>
+              <div class="nl-foot"><a id="nlCredit" href="https://www.financialjuice.com/home" target="_blank" rel="noopener">Headlines by FinancialJuice</a><span id="nlStatus"></span></div>
             </div>
           </div>
         </aside>
@@ -2028,9 +2028,15 @@ function loadTvNews(){
   box.querySelector(".tradingview-widget-container").appendChild(sc);
 }
 
-/* ---------- live headlines (FinancialJuice via /api/news; brands with news:"fj") ---------- */
+/* ---------- live headlines (FinancialJuice / CNBC via /api/news; brands with news:"fj") ---------- */
 // The server sorts each headline into a level: 3 major, 2 important, 1 normal, 0 noise.
+// FinancialJuice is a busy squawk feed, so it gets the Major / Important / All picker.
+// CNBC posts full articles a few times an hour, so it shows everything (majors still flagged).
 const NEWS_POLL_MS = 30e3;
+const LIVE_SRC = {
+  fj:   { via: "via FinancialJuice", credit: "Headlines by FinancialJuice", home: "https://www.financialjuice.com/home", filter: true },
+  cnbc: { via: "via CNBC",           credit: "Headlines by CNBC",           home: "https://www.cnbc.com/markets/",      filter: false },
+};
 const newsState = { src: "tv", items: [], seen: null, timer: null, busy: false, at: 0 };
 const hasLiveNews = () => !!(window.BRAND && window.BRAND.news === "fj");
 
@@ -2038,6 +2044,7 @@ function loadNews(){
   if (!hasLiveNews()) { loadTvNews(); return; }       // LE and any brand without news:"fj"
   const tabs = $("#newsTabs"), lvl = $("#newsLevel");
   tabs.hidden = false;
+  $("#newsVia").hidden = true;                          // the tab names already say the source
   lvl.value = ["3","2","0"].includes(LS.get("mtec_news_level")) ? LS.get("mtec_news_level") : "2";
   lvl.addEventListener("change", () => { LS.set("mtec_news_level", lvl.value); renderLiveNews(); });
   tabs.addEventListener("click", e => {
@@ -2045,17 +2052,21 @@ function loadNews(){
     LS.set("mtec_news_src", b.dataset.src); showNewsSrc(b.dataset.src);
   });
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && newsState.src === "fj" && Date.now() - newsState.at > NEWS_POLL_MS) fetchLiveNews();
+    if (!document.hidden && LIVE_SRC[newsState.src] && Date.now() - newsState.at > NEWS_POLL_MS) fetchLiveNews();
   });
-  showNewsSrc(LS.get("mtec_news_src") === "tv" ? "tv" : "fj");
+  const saved = LS.get("mtec_news_src");
+  showNewsSrc(saved === "tv" || saved === "cnbc" ? saved : "fj");
 }
 
 function showNewsSrc(src){
+  const changed = newsState.src !== src;
   newsState.src = src;
-  const live = src === "fj";
+  const cfg = LIVE_SRC[src], live = !!cfg;
   $$("#newsTabs button").forEach(b => b.classList.toggle("on", b.dataset.src === src));
-  $("#newsVia").textContent = live ? "via FinancialJuice" : "via TradingView";
-  $("#newsLevel").hidden = !live;
+  $("#newsVia").textContent = live ? cfg.via : "via TradingView";
+  $("#newsLevel").hidden = !(live && cfg.filter);
+  if (live){ $("#nlCredit").textContent = cfg.credit; $("#nlCredit").href = cfg.home; }
+  if (live && changed){ newsState.items = []; newsState.seen = null; $("#nlList").innerHTML = `<div class="nl-empty">Loading headlines…</div>`; $("#nlStatus").textContent = ""; }
   $("#newsFeed").hidden = live;
   $("#newsLive").hidden = !live;
   $("#newsWidget").hidden = live;
@@ -2069,16 +2080,18 @@ function showNewsSrc(src){
 async function fetchLiveNews(){
   if (newsState.busy) return;
   newsState.busy = true;
+  const src = newsState.src;
   try {
-    const r = await fetch("/api/news", { cache: "no-store" });
+    const r = await fetch("/api/news?src=" + src, { cache: "no-store" });
     const d = await r.json().catch(() => ({}));
+    if (src !== newsState.src) return;                 // tab changed while loading
     if (!r.ok && !(d.items || []).length) throw new Error(d.error || `HTTP ${r.status}`);
     newsState.items = d.items || [];
     newsState.at = Date.now();
     renderLiveNews();
     setNewsStatus(d.status === "stale" ? "feed delayed" : "", d.fetched_at);
   } catch (err) {
-    if (!newsState.items.length) $("#nlList").innerHTML = `<div class="nl-empty">Couldn't reach FinancialJuice right now. Trying again in 30 seconds.</div>`;
+    if (src === newsState.src && !newsState.items.length) $("#nlList").innerHTML = `<div class="nl-empty">Couldn't reach ${src === "cnbc" ? "CNBC" : "FinancialJuice"} right now. Trying again in 30 seconds.</div>`;
     setNewsStatus("offline", null);
   } finally { newsState.busy = false; }
 }
@@ -2096,8 +2109,9 @@ function newsTime(ts){
 }
 
 function renderLiveNews(){
-  const min = +($("#newsLevel").value || 2);
+  const min = LIVE_SRC[newsState.src] && LIVE_SRC[newsState.src].filter ? +($("#newsLevel").value || 2) : 0;
   const list = $("#nlList");
+  list.classList.toggle("all-bright", !(LIVE_SRC[newsState.src] && LIVE_SRC[newsState.src].filter));
   const shown = newsState.items.filter(i => min === 0 || i.level >= min);
   const first = newsState.seen === null;
   const seen = newsState.seen || new Set();
