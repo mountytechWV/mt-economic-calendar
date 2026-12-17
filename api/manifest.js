@@ -16,6 +16,7 @@ module.exports = (req, res) => {
     icons: [
       { src: b.icons.i192, sizes: "192x192", type: "image/png", purpose: "any" },
       { src: b.icons.i512, sizes: "512x512", type: "image/png", purpose: "any" },
+      ...(b.icons.maskable ? [{ src: b.icons.maskable, sizes: "512x512", type: "image/png", purpose: "maskable" }] : []),
     ],
   }, null, 2));
 };

@@ -9,6 +9,8 @@
 //   logoOnAccent  true = the logo is a see-through glyph that sits on the accent-colored block
 //   title       header wordmark: [plain word, accent word]
 //   sub         small line under the wordmark
+//   sharedThemes  true = use the MountyTech theme standard (Denarii Forged / Harbor Light, with a picker in
+//               Settings) instead of theme, accent, accentHover, onAccent, vars and chrome
 //   theme       "dark" or "light"
 //   accent      main brand color; accentHover is a slightly darker/lighter shade
 //   onAccent    text color on top of the accent (white for dark accents, black for light ones)
@@ -18,6 +20,7 @@
 //               anything else or missing = TradingView Top Stories only
 //   community   optional header button {label, url}
 //   credit      shown in Settings -> About (developer adds a second line)
+//   icons       favicon, i192, i512; optional apple (iPhone, square corners) and maskable (Android, extra margin)
 //   defaults    starting settings for new visitors (any key from the app's settings)
 
 const BRANDS = {
@@ -25,16 +28,16 @@ const BRANDS = {
     name: "MT Economic Calendar",
     short: "MT Econ",
     mark: "MT",
-    logo: "/brands/mt/mark.svg",  // countdown ring + impact bars, drawn on the accent block
-    logoOnAccent: true,
+    logo: "/brands/mt/mark-v2.png",  // copper calendar + clock
     title: ["Econ", "Terminal"],
     sub: "US Macro Calendar",
-    theme: "dark",
-    accent: "#FFB000",
-    accentHover: "#FFC233",
-    onAccent: "#000000",
-    background: "#05070A",
-    icons: { favicon: "/brands/mt/favicon.png", i192: "/brands/mt/icon-192.png", i512: "/brands/mt/icon-512.png" },
+    sharedThemes: true,              // colors come from public/mt-themes.css; visitors pick in Settings
+    background: "#0B0B0C",
+    // New artwork gets new file names (-v2), because browsers and phones hold on to old icons.
+    icons: {
+      favicon: "/brands/mt/favicon-v2.png", apple: "/brands/mt/apple-touch-icon-v2.png",
+      i192: "/brands/mt/icon-192-v2.png", i512: "/brands/mt/icon-512-v2.png", maskable: "/brands/mt/maskable-512-v2.png",
+    },
     news: "fj",
     community: null,
     credit: "Built by MountyTech",
@@ -112,7 +115,7 @@ function hexToRgb(hex) {
 function currentBrand() {
   const id = String(process.env.BRAND || "mt").toLowerCase().trim();
   const b = BRANDS[id] || BRANDS.mt;
-  return { id: BRANDS[id] ? id : "mt", ...b, accentRgb: hexToRgb(b.accent) };
+  return { id: BRANDS[id] ? id : "mt", ...b, ...(b.accent ? { accentRgb: hexToRgb(b.accent) } : {}) };
 }
 
 module.exports = { BRANDS, currentBrand };

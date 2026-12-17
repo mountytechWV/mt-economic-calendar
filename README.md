@@ -77,13 +77,15 @@ To add a brand site:
 2. In Vercel, **Add New → Project**, import this same repo, and add two environment variables: `BRAND` = the brand id (e.g. `le`) and `FRED_API_KEY`.
 3. Deploy. Each project gets its own link and its own settings.
 
-Included brands: `mt` (default, dark terminal, amber), `le` (LE Trading Academy, light theme, purple) and `kt` (Kingdom Traders, deep navy with a purple frame and gold accents).
+Included brands: `mt` (default, the MountyTech theme standard: Denarii Forged dark and Harbor Light, picked in Settings), `le` (LE Trading Academy, light theme, purple) and `kt` (Kingdom Traders, deep navy with a purple frame and gold accents).
 
 ## Project layout
 
 ```
 public/index.html       the terminal UI (HTML/CSS/JS)
 public/indicators.js    event descriptions, sources and FRED series mappings
+public/mt-themes.css    MountyTech theme colors, shared with the other MountyTech apps (MT brand only)
+public/mt-theme.js      applies and remembers the chosen theme (MT brand only)
 public/fonts/           bundled fonts (SIL OFL 1.1)
 api/calendar.js         relays the weekly calendar feed (cached)
 api/fred.js             relays FRED for the allowed series, keeps the key server-side (cached)
