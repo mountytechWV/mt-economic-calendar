@@ -836,7 +836,7 @@ tr.det td{padding:0;background:var(--detbg);border-bottom:1px solid var(--line2)
       <div class="sf live-only"><label>Importance</label><div class="dd" id="ddWImp"></div></div>
       <div class="sf live-only"><label>Categories</label><div class="dd" id="ddWCat"></div></div>
       <div class="sf live-only"><label>Auto-update</label><div class="dd" id="ddWAuto"></div></div>
-      <div class="sf live-only"><label>Theme</label><div class="dd" id="ddWTheme"></div></div>
+      <div class="sf live-only"><label id="wThemeLbl">Theme</label><div class="dd" id="ddWTheme"></div></div>
       <div class="sf live-only"><label>Window</label><button class="wbtn" id="popBtn" title="Open the widget in its own window">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>Pop out widget</button></div>
     </div>
@@ -932,6 +932,10 @@ tr.det td{padding:0;background:var(--detbg);border-bottom:1px solid var(--line2)
 <aside class="drawer" id="drawer">
   <header><h3>Settings</h3><button class="ib" id="closeDrawer" title="Close (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
   <div class="body">
+    <div class="grp" id="themeFld" hidden>
+      <h4>Appearance</h4>
+      <div class="fld"><label>Theme</label><select id="themeSel"></select></div>
+    </div>
     <div class="grp" id="installGrp">
       <h4>Install as an app</h4>
       <div class="about">Put the calendar on your home screen or taskbar so it opens in its own window like a regular app. It's the same site, so it always stays up to date.</div>
@@ -986,7 +990,6 @@ tr.det td{padding:0;background:var(--detbg);border-bottom:1px solid var(--line2)
     </div>
     <div class="grp">
       <h4>General</h4>
-      <div class="fld" id="themeFld" hidden><label>Theme</label><select id="themeSel"></select></div>
       <div class="fld"><label>Time zone</label>
         <select data-pref="timezone"><option value="America/New_York">New York (ET)</option><option value="America/Chicago">Chicago (CT)</option><option value="America/Denver">Denver (MT)</option><option value="America/Los_Angeles">Los Angeles (PT)</option><option value="Europe/London">London</option><option value="UTC">UTC</option></select></div>
       <div class="fld"><label>Auto refresh feed</label>
@@ -1955,6 +1958,7 @@ function wire(){
     const sel = $("#themeSel");
     sel.innerHTML = MTTheme.list.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
     sel.value = MTTheme.get(); $("#themeFld").hidden = false;
+    $("#wThemeLbl").textContent = "Calendar colors";      // the app theme itself is in Settings
     sel.onchange = () => MTTheme.set(sel.value);
     let was = document.documentElement.dataset.theme;
     document.addEventListener("mt-theme-change", () => {
