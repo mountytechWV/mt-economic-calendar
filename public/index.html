@@ -532,6 +532,19 @@ tr.det td{padding:0;background:var(--detbg);border-bottom:1px solid var(--line2)
 .cg-l a{color:var(--accent-ink);font-weight:600;text-decoration:none}
 .cg-l a:hover{text-decoration:underline}
 @media (max-width:640px){ .cg-b{padding-left:12px} }
+/* Inspirational tab: passage and prayer of the day */
+.mkh span[hidden]{display:none}
+.in-body{flex:1;min-height:0;overflow-y:auto;padding:22px 24px;color:var(--text)}
+.in-top{display:flex;justify-content:space-between;gap:12px;font:600 11px var(--mono);letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}
+.in-top b{color:var(--accent-ink);font-weight:700}
+.in-text{margin:18px 0 12px;white-space:pre-line;overflow-wrap:break-word;font:400 20px/1.5 Georgia,"Times New Roman",serif;color:var(--strong,var(--text))}
+.in-ref{font:700 15px var(--cond);letter-spacing:1.2px;color:var(--accent-ink)}
+.in-prayer{margin-top:24px;padding-top:20px;border-top:1px solid var(--line2)}
+.in-prayer h6{margin:0 0 8px;font:700 12px var(--cond);letter-spacing:2px;text-transform:uppercase;color:var(--dim)}
+.in-prayer p{margin:0;font:400 15px/1.6 var(--sans)}
+.in-foot{padding:7px 12px;border-top:1px solid var(--line);font:400 10.5px/1.45 var(--sans);color:var(--dim)}
+.in-foot a{color:var(--accent-ink)}
+@media (max-width:640px){ .in-body{padding:18px 16px} .in-text{font-size:18px} }
 .mkw{flex:1;min-height:0;position:relative;overflow:hidden}
 .mkw .tradingview-widget-container{position:absolute;inset:0;display:flex;flex-direction:column}
 /* Markets: TradingView's quotes table has no column setting, so the frame is drawn
@@ -914,8 +927,16 @@ tr.det td{padding:0;background:var(--detbg);border-bottom:1px solid var(--line2)
             <div class="kpi"><h5><span class="dot" id="kDot"></span>Feed</h5><div class="row"><div class="v" id="kFeed">—</div><div class="s" id="kFeedS">—</div></div></div>
           </div>
           <div class="mkts">
-            <div class="mkh"><span>Markets</span><small>via TradingView · ETF quotes may be delayed</small></div>
+            <div class="mkh"><span id="mktTitle">Markets</span>
+              <div class="ntabs" id="mktTabs" hidden>
+                <button type="button" data-tab="markets">Markets</button><button type="button" data-tab="inspire">Inspirational</button>
+              </div>
+              <small id="mktVia">via TradingView · ETF quotes may be delayed</small></div>
             <div class="mkw" id="mktWidget"></div>
+            <div class="nlive" id="inspire" hidden>
+              <div class="in-body" id="inBody"><div class="nl-empty">Loading today's passage…</div></div>
+              <div class="in-foot" id="inFoot"></div>
+            </div>
           </div>
           <div class="mkts news">
             <div class="mkh"><span>News</span>
@@ -2000,7 +2021,7 @@ function wire(){
       sel.value = MTTheme.get();
       const t = document.documentElement.dataset.theme; if (t === was) return; was = t;
       // TradingView's boxes pick their colors when they load, so draw them again
-      delete $("#mktWidget").dataset.done; loadMarkets();
+      delete $("#mktWidget").dataset.done; if (!$("#mktWidget").hidden) loadMarkets();
       delete $("#newsWidget").dataset.done; if (!$("#newsWidget").hidden) loadTvNews();
       renderAll(); renderLive();
     });
@@ -2101,7 +2122,7 @@ if (MKT_TEST) MARKETS.forEach(g => g.symbols.forEach(x => { x.name = x.name.repl
 function loadMarkets(){
   const box = $("#mktWidget"); if (!box || box.dataset.done) return;
   box.dataset.done = "1";
-  if (MKT_TEST) $(".mkh small").textContent = "TEST MODE · ETFs from Cboe BZX (BATS)";
+  if (MKT_TEST) $("#mktVia").textContent = "TEST MODE · ETFs from Cboe BZX (BATS)";
   const light = isLight();
   box.innerHTML = `<div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
     <div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/" rel="noopener nofollow" target="_blank"><span class="blue-text">Track all markets on TradingView</span></a></div></div>`;
@@ -2111,6 +2132,53 @@ function loadMarkets(){
   sc.text = JSON.stringify({width:"100%", height:"100%", symbolsGroups:MARKETS, showSymbolLogo:true,
     isTransparent:true, colorTheme: light ? "light" : "dark", locale:"en", backgroundColor: light && !THEMED ? "#ffffff" : "rgba(0,0,0,0)"});
   box.querySelector(".tradingview-widget-container").appendChild(sc);
+}
+/* ---------- Markets | Inspirational tabs (/api/inspire; brands with inspire:true) ---------- */
+const insp = { data: null, at: 0, busy: false };
+const ESV_NOTICE = `Scripture quotations are from the ESV® Bible (The Holy Bible, English Standard Version®), © 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission. All rights reserved. The ESV text may not be quoted in any publication made available to the public by a Creative Commons license. The ESV may not be translated into any other language. Users may not copy or download more than 500 verses of the ESV Bible or more than one half of any book of the ESV Bible. <a href="https://www.esv.org/" target="_blank" rel="noopener">www.esv.org</a>`;
+const WEB_NOTICE = `World English Bible (public domain).`;
+const etDate = () => new Intl.DateTimeFormat("en-CA", {timeZone:"America/New_York", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date());
+function initMarketsPanel(){
+  if (!(window.BRAND && window.BRAND.inspire)) { loadMarkets(); return; }
+  $("#mktTabs").hidden = false; $("#mktTitle").hidden = true;      // the tab already says Markets
+  $("#mktTabs").addEventListener("click", e => {
+    const b = e.target.closest("button[data-tab]"); if (!b) return;
+    LS.set("mtec_mkt_tab", b.dataset.tab); showMarketsTab(b.dataset.tab);
+  });
+  // a page left open picks up the new day by itself, and retries if a load failed or the backup text is showing
+  const check = () => { if (!document.hidden && !$("#inspire").hidden) fetchInspire(); };
+  setInterval(check, 60e3);
+  document.addEventListener("visibilitychange", check);
+  showMarketsTab(LS.get("mtec_mkt_tab") === "inspire" ? "inspire" : "markets");
+}
+function showMarketsTab(tab){
+  const on = tab === "inspire";
+  $$("#mktTabs button").forEach(b => { b.classList.toggle("on", b.dataset.tab === tab); b.setAttribute("aria-pressed", b.dataset.tab === tab); });
+  $("#inspire").hidden = !on; $("#mktWidget").hidden = $("#mktVia").hidden = on;
+  if (on) fetchInspire(); else loadMarkets();                       // each side loads the first time it's opened
+}
+async function fetchInspire(){
+  const d0 = insp.data, fresh = d0 && d0.date === etDate() && (d0.version === "ESV" || Date.now() - insp.at < 10 * 60e3);
+  if (insp.busy || fresh) return;
+  insp.busy = true;
+  try {
+    const r = await fetch("/api/inspire", { cache: "no-store" }), d = await r.json();
+    if (!r.ok || !d.text) throw new Error(d.error || `HTTP ${r.status}`);
+    insp.at = Date.now();
+    const same = d0 && d0.date === d.date && d0.version === d.version;
+    insp.data = d;
+    if (!same) renderInspire();
+  } catch (err) {
+    if (!insp.data) $("#inBody").innerHTML = `<div class="nl-empty">Couldn't load today's passage. Trying again in a minute.</div>`;
+  } finally { insp.busy = false; }
+}
+function renderInspire(){
+  const d = insp.data, [y, m, day] = d.date.split("-").map(Number);
+  $("#inBody").innerHTML = `<div class="in-top"><b>${esc(d.theme)}</b><span>${new Date(y, m - 1, day).toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric"})}</span></div>
+    <div class="in-text">${esc(d.text)}</div><div class="in-ref">${esc(d.ref)} (${esc(d.version)})</div>
+    <div class="in-prayer"><h6>Today's prayer</h6><p>${esc(d.prayer)} Amen.</p></div>`;
+  $("#inBody").scrollTop = 0;
+  $("#inFoot").innerHTML = d.version === "ESV" ? ESV_NOTICE : WEB_NOTICE;
 }
 /* ---------- news feed (TradingView free Top Stories widget) ---------- */
 const NEWS_FEEDS = [
@@ -2405,7 +2473,7 @@ async function boot(){
   if (!NATIVE){ $("#nativeSw").disabled = true; $("#nativeNote").textContent = "not supported in this browser"; }
   else if (S.alertNative && Notification.permission !== "granted"){ S.alertNative = false; }
   buildDrops(); wire(); syncControls(); renderClocks(); renderAll(); renderLive();
-  renderFredStatus(); showHelpTab(platform()); syncInstall(); syncCols(); loadMarkets(); loadNews();
+  renderFredStatus(); showHelpTab(platform()); syncInstall(); syncCols(); initMarketsPanel(); loadNews();
   await refresh(false);
   scheduleAuto();
   setInterval(tick, 1000);
