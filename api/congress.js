@@ -127,9 +127,9 @@ function explain(question, chamber, ok, isNom) {
   if (has(/veto/i)) return ["final", "Veto override", ok ? `The ${chamber} voted to override the veto. Both chambers need two-thirds.` : "The override fell short of the two-thirds needed, so the veto stands."];
   if (has(/recommit/i)) return ["proc", "Motion to send back", ok ? "The bill was sent back to committee." : "An attempt to send the bill back to committee. It failed, so the bill kept moving."];
   if (has(/previous question/i)) return ["proc", "End debate", "Procedural. Decides whether to stop debate and move to the next vote."];
-  if (has(/amendment(?!.*\b(concur|agree to the senate|agree to the house)\b)/i) && !has(/concur|as amended|suspend/i)) return ["amend", "Amendment", ok ? "The change to the bill was adopted. This was not a vote on the bill itself." : "The proposed change was rejected. This was not a vote on the bill itself."];
+  if (has(/amendment(?!.*\b(concur|agree to the senate|agree to the house)\b)/i) && !has(/\bconcur\b|as amended|suspend/i)) return ["amend", "Amendment", ok ? "The change to the bill was adopted. This was not a vote on the bill itself." : "The proposed change was rejected. This was not a vote on the bill itself."];
   if (has(/suspend the rules/i)) return ["final", "Fast-track passage", ok ? "Passed under a fast-track process that needs two-thirds support." : "Fell short of the two-thirds that fast-track needs. It can come back for a regular majority vote."];
-  if (has(/concur/i)) return ["final", "Agree to other chamber's changes", ok ? `The ${chamber} accepted the other chamber's version.` : `The ${chamber} did not accept the other chamber's version.`];
+  if (has(/\bconcur\b/i)) return ["final", "Agree to other chamber's changes", ok ? `The ${chamber} accepted the other chamber's version.` : `The ${chamber} did not accept the other chamber's version.`];
   if (has(/conference report/i)) return ["final", "Final compromise bill", ok ? `The ${chamber} approved the compromise version.` : `The ${chamber} rejected the compromise version.`];
   if (has(/discharge/i)) return ["proc", "Pull from committee", ok ? "The measure was pulled out of committee so it can get a floor vote." : "The measure stays in committee."];
   if (has(/proceed/i)) return ["proc", "Vote to take it up", ok ? "Procedural. The measure can now be debated." : "Procedural. The measure was not taken up."];
@@ -156,6 +156,12 @@ function finish(v) {
 
 // ---------- Senate results ----------
 const MON = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+// "Motion to Proceed to S.Con.Res. 40; A concurrent resolution setting forth..." -> "Setting forth..."
+// (used until Congress.gov supplies the bill's short name)
+function plainTitle(t) {
+  const m = String(t || "").match(/;\s*(?:An?|The)\s+(?:original\s+)?(?:bill|(?:joint |concurrent )?resolution)\s+(?:to\s+)?(.{8,})$/i);
+  return m ? m[1][0].toUpperCase() + m[1].slice(1) : "";
+}
 function parseSenate(xml, ses) {
   const congress = +tag(xml, "congress") || ses.congress, session = +tag(xml, "session") || ses.session;
   let year = +tag(xml, "congress_year") || ses.year, last = -1;
@@ -177,7 +183,7 @@ function parseSenate(xml, ses) {
     const b = nominee ? null : findBill(issue, congress) || findBill(measure, congress) || findBill(title, congress);
     const n5 = String(no).padStart(5, "0");
     out.push({
-      id: `s${congress}-${session}-${no}`, chamber: "Senate", date, ts: null, no, bill: b, nominee, title: bloc && nominee ? "Group of nominations" : title || question, detail: title,
+      id: `s${congress}-${session}-${no}`, chamber: "Senate", date, ts: null, no, bill: b, nominee, title: bloc && nominee ? "Group of nominations" : (b && plainTitle(title)) || title || question, detail: title,
       question, result, ok: carried(result),
       yeas: parseInt(tag(rest, "yeas"), 10) || 0, nays: parseInt(tag(rest, "nays"), 10) || 0,
       roll: `https://www.senate.gov/legislative/LIS/roll_call_votes/vote${congress}${session}/vote_${congress}_${session}_${n5}.htm`,
@@ -347,4 +353,4 @@ module.exports = async (req, res) => {
   }
 };
 
-Object.assign(module.exports, { findBill, parseSenate, parseFloor, parseConvene, explain, sessionOf, paragraphs, finish }); // for local testing
+Object.assign(module.exports, { findBill, parseSenate, parseFloor, parseConvene, explain, sessionOf, paragraphs, finish, plainTitle }); // for local testing
