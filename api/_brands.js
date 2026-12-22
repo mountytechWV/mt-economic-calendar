@@ -18,8 +18,8 @@
 //   chrome      optional colored frame {header, ticker, kpi, side} around a light calendar
 //   news        News panel: "fj" = tabs for live FinancialJuice and CNBC headlines plus TradingView Top Stories;
 //               anything else or missing = TradingView Top Stories only
-//   congress    true = add a Congress tab (House and Senate votes) to the News panel; needs news: "fj" and the
-//               CONGRESS_API_KEY environment variable in that site's Vercel project
+//   congress    true = add a Congress tab (House and Senate votes) to the News panel; needs the CONGRESS_API_KEY
+//               environment variable in that site's Vercel project. Works with or without news: "fj"
 //   inspire     true = add an Inspirational tab (daily passage and prayer) beside Markets. Uses the ESV when the
 //               ESV_API_KEY environment variable is set, otherwise the World English Bible. Non-commercial sites only
 //   community   optional header button {label, url}
@@ -65,6 +65,7 @@ const BRANDS = {
     // colored frame: header, ticker strip, KPI tiles and sidebar (the calendar stays white)
     chrome: { header: "#673AB7", ticker: "#4527A0", kpi: "#5E35B1", side: "#512DA8" },   // deep purple 500/800/600/700
     icons: { favicon: "/brands/le/icon-192.png", i192: "/brands/le/icon-192.png", i512: "/brands/le/icon-512.png" },
+    congress: true,               // Top stories + Congress tabs; no FinancialJuice or CNBC on this site
     community: { label: "Join the free Discord", url: "https://discord.gg/letradingacademy" },
     credit: "Brought to you by LE Trading Academy",
     creditUrl: "https://letradingacademy.com/",
@@ -103,6 +104,7 @@ const BRANDS = {
     },
     icons: { favicon: "/brands/kt/icon-192.png", i192: "/brands/kt/icon-192.png", i512: "/brands/kt/icon-512.png" },
     news: "fj",
+    congress: true,
     community: null,
     credit: "Kingdom Traders",
     creditUrl: "",

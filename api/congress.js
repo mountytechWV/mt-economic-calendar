@@ -157,6 +157,8 @@ function explain(question, chamber, ok, isNom) {
 }
 const carried = r => !/reject|fail|\bnot\b|veto sustained/i.test(r || "");
 
+// votes on the other chamber's version: the official summary often still describes the original bill
+const AMENDED = /\bconcur\b|\b(senate|house) amendments?\b/i;
 function finish(v) {
   const isNom = v.nominee === true;
   // the Senate sometimes lists only "On the Motion"; the title says which motion
@@ -168,7 +170,8 @@ function finish(v) {
   const market = isNom ? kind === "nom" && step === "Confirmation" && MARKET_JOBS.test(words)
     : !setup && kind !== "amend" && !(v.chamber === "House" && kind === "proc") && moves(words, v.policy);
   const { detail, policy, nominee, ...keep } = v;
-  return { ...keep, kind: setup ? "proc" : kind, step: setup ? "Sets up debate" : step, why: setup ? "Sets the terms for debating other bills. It does not pass them." : why, market };
+  return { ...keep, kind: setup ? "proc" : kind, step: setup ? "Sets up debate" : step, why: setup ? "Sets the terms for debating other bills. It does not pass them." : why, market,
+    ...(AMENDED.test(q || "") ? { changed: true } : {}) };
 }
 
 // ---------- Senate results ----------
@@ -280,7 +283,7 @@ function voicePass(actions, week) {
     || (/suspend the rules/i.test(a.text) && /agreed to (by voice vote|without objection)/i.test(a.text)));
   if (pass.some(a => RECORDED.test(a.text))) return null;
   const hit = pass[0];
-  return hit ? { date: hit.date, how: /voice vote/i.test(pass.map(a => a.text).join(" ")) ? "voice vote" : "no recorded vote", fast: pass.some(a => /suspend the rules/i.test(a.text)) } : null;
+  return hit ? { date: hit.date, how: /voice vote/i.test(pass.map(a => a.text).join(" ")) ? "voice vote" : "no recorded vote", fast: pass.some(a => /suspend the rules/i.test(a.text)), changed: pass.some(a => AMENDED.test(a.text)) } : null;
 }
 async function checkUpcoming(items, week) {
   const infos = await pool(items, 8, i => i.bill ? billInfo(i.bill.id, 10 * 60e3) : null);
@@ -296,7 +299,7 @@ async function checkUpcoming(items, week) {
     const market = i.market || (!setup && !!info && moves(info.title, info.policy));
     if (!p) return up.push({ ...i, market });
     votes.push({ id: "v" + i.bill.id, chamber: "House", date: p.date, ts: null, no: 0, bill: i.bill, title: (info && info.title) || i.title, question: "", result: "Passed", ok: true,
-      yeas: null, nays: null, how: p.how, roll: null, kind: "final", step: p.fast ? "Fast-track passage" : "Passage", why: "Passed the House without a roll call, so there is no count of who voted which way.", market });
+      yeas: null, nays: null, how: p.how, ...(p.changed ? { changed: true } : {}), roll: null, kind: "final", step: p.fast ? "Fast-track passage" : "Passage", why: "Passed the House without a roll call, so there is no count of who voted which way.", market });
   });
   return { up, votes };
 }

@@ -14,7 +14,7 @@ A Wall Street style **US economic calendar** that runs in the browser. Countdown
 **Dashboard panel** (right of the calendar)
 - Next high-impact countdown, high-impact count for the week, alerts armed, feed status
 - **Markets board** from TradingView's free widget: Dow, Nasdaq 100 and S&P 500 (near-24h prices that track the futures), SPY, QQQ, IWM, DIA, crude, gold, the 10Y T-note, TLT, IEF, SHY and UUP. Exchange futures, VIX, yields and DXY are not allowed in TradingView's free widgets
-- **Congress votes** (tab in the News panel, MT version): House and Senate roll call results, plus the bills the House may take up this week. Open a row for a summary, what the vote decided, and links to the full bill and how each member voted. Filter by Market movers, All bills or All votes
+- **Congress votes** (tab in the News panel): House and Senate roll call results, plus the bills the House may take up this week. Open a row for a summary, what the vote decided, and links to the full bill and how each member voted. Filter by Market movers, All bills or All votes
 - **Inspirational** (tab beside Markets, Kingdom Traders version): one Bible passage and a matching prayer each day, the same for everyone, changing at midnight Eastern. The year's list is in `api/_inspire.js`
 - High-impact ticker across the top, world clocks and NYSE session status
 
