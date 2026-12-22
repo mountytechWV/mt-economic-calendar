@@ -18,6 +18,8 @@
 //   chrome      optional colored frame {header, ticker, kpi, side} around a light calendar
 //   news        News panel: "fj" = tabs for live FinancialJuice and CNBC headlines plus TradingView Top Stories;
 //               anything else or missing = TradingView Top Stories only
+//   congress    true = add a Congress tab (House and Senate votes) to the News panel; needs news: "fj" and the
+//               CONGRESS_API_KEY environment variable in that site's Vercel project
 //   community   optional header button {label, url}
 //   credit      shown in Settings -> About (developer adds a second line)
 //   icons       favicon, i192, i512; optional apple (iPhone, square corners) and maskable (Android, extra margin)
@@ -39,6 +41,7 @@ const BRANDS = {
       i192: "/brands/mt/icon-192-v2.png", i512: "/brands/mt/icon-512-v2.png", maskable: "/brands/mt/maskable-512-v2.png",
     },
     news: "fj",
+    congress: true,
     community: null,
     credit: "Built by MountyTech",
     creditUrl: "https://mountytechwv.github.io/apps/",

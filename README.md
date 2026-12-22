@@ -14,6 +14,7 @@ A Wall Street style **US economic calendar** that runs in the browser. Countdown
 **Dashboard panel** (right of the calendar)
 - Next high-impact countdown, high-impact count for the week, alerts armed, feed status
 - **Markets board** from TradingView's free widget: Dow, Nasdaq 100 and S&P 500 (near-24h prices that track the futures), SPY, QQQ, IWM, DIA, crude, gold, the 10Y T-note, TLT, IEF, SHY and UUP. Exchange futures, VIX, yields and DXY are not allowed in TradingView's free widgets
+- **Congress votes** (tab in the News panel, MT version): House and Senate roll call results, plus the bills the House may take up this week. Open a row for a summary, what the vote decided, and links to the full bill and how each member voted. Filter by Market movers, All bills or All votes
 - High-impact ticker across the top, world clocks and NYSE session status
 
 **Sidebar** (collapsible sections, closed until you open them)
@@ -45,6 +46,7 @@ This site does not scrape anything.
 | Alert schedule, countdowns, ticker | [Fair Economy](https://www.faireconomy.media/) public weekly feed, the same feed behind Forex Factory's calendar export | Current week. Relayed through `/api/calendar` and cached for 10 minutes so the feed is requested rarely. |
 | Actuals & history | [FRED®](https://fred.stlouisfed.org/), Federal Reserve Bank of St. Louis | Relayed through `/api/fred` with the site's key; visitors never need one. FRED usually posts within minutes of a release, and the site only shows a number once FRED has updated the series after the release time. Licensed surveys (ISM, UMich, NAHB, Conference Board) are not available. |
 | Fed speech streams | [Federal Reserve Board calendar](https://www.federalreserve.gov/newsevents/calendar.htm) | Public US government page, read through `/api/fedcal` and cached 30 minutes. Adds a ▶ WATCH button to Board members' speeches when the Fed lists a stream. Regional Fed presidents get a YouTube live search instead. |
+| Congress votes | [Congress.gov API](https://api.congress.gov/), [Senate.gov](https://www.senate.gov/general/XML.htm) and [docs.house.gov](https://docs.house.gov/floor/) | Official US government data, relayed through `/api/congress` and cached for 5 minutes. Voice votes have no tally and don't appear. New bills may not have a summary yet. |
 | Markets board | [TradingView](https://www.tradingview.com/widget/) free Market Quotes widget | Embedded with TradingView's attribution. ETF quotes may be delayed. Only symbols TradingView allows in free widgets are used. |
 | Live calendar | [Investing.com](https://www.investing.com/webmaster-tools) embeddable economic calendar widget | Shown with Investing.com's attribution. Fastest place to see an actual print. |
 
@@ -60,6 +62,7 @@ The site is static HTML plus two small serverless functions, hosted on [Vercel](
 2. **Fork or push this repo** to your GitHub account.
 3. In Vercel, choose **Add New → Project** and import the repo. Framework preset: **Other**. Leave the build settings empty.
 4. Under **Environment Variables**, add `FRED_API_KEY` with your key.
+   Optional: for the Congress tab, also add `CONGRESS_API_KEY` with a free key from [api.congress.gov](https://api.congress.gov/sign-up/).
 5. Click **Deploy**. You get a link like `your-project.vercel.app` to share.
 
 Every push to `main` redeploys automatically. Without `FRED_API_KEY` the site still works; actuals and history charts just stay blank.
@@ -90,6 +93,7 @@ public/fonts/           bundled fonts (SIL OFL 1.1)
 api/calendar.js         relays the weekly calendar feed (cached)
 api/fred.js             relays FRED for the allowed series, keeps the key server-side (cached)
 api/fedcal.js           reads the Fed Board's monthly calendar for speech stream links (cached)
+api/congress.js         House and Senate votes, House weekly list and bill summaries (cached)
 api/brand.js            applies the site's brand (from BRAND) before the page draws
 api/manifest.js         home-screen app name and icons for the site's brand
 api/_brands.js          brand definitions
