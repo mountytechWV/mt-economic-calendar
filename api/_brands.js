@@ -20,6 +20,8 @@
 //               anything else or missing = TradingView Top Stories only
 //   congress    true = add a Congress tab (House and Senate votes) to the News panel; needs news: "fj" and the
 //               CONGRESS_API_KEY environment variable in that site's Vercel project
+//   inspire     true = add an Inspirational tab (daily passage and prayer) beside Markets. Uses the ESV when the
+//               ESV_API_KEY environment variable is set, otherwise the World English Bible. Non-commercial sites only
 //   community   optional header button {label, url}
 //   credit      shown in Settings -> About (developer adds a second line)
 //   icons       favicon, i192, i512; optional apple (iPhone, square corners) and maskable (Android, extra margin)
@@ -83,6 +85,7 @@ const BRANDS = {
     accentHover: "#F7DA94",       // Bright
     onAccent: "#00051B",          // Deep Navy
     background: "#3A1F6E",
+    inspire: true,                // Markets | Inspirational tabs
     // purple frame around a deep-navy calendar
     chrome: { header: "#3A1F6E", ticker: "#2B1A5B", kpi: "#4A2A84", side: "#2B1A5B" },
     vars: {
