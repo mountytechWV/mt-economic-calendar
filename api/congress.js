@@ -37,11 +37,27 @@ async function getText(url) {
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.text();
 }
+// stray spaces, line breaks or quotes from pasting would make the key fail
+const apiKey = () => (process.env.CONGRESS_API_KEY || "").trim().replace(/^["']+|["']+$/g, "").trim();
+// fixed wording only, so nothing about the key itself can reach the page
+const KEY_ERRORS = {
+  API_KEY_UNVERIFIED: "API key not verified, check your email for the link", API_KEY_INVALID: "API key not recognized",
+  API_KEY_MISSING: "API key missing", API_KEY_DISABLED: "API key disabled", API_KEY_UNAUTHORIZED: "API key not allowed", OVER_RATE_LIMIT: "hourly limit reached",
+};
+function whyFailed(status, body) {
+  const code = (String(body).match(/API_KEY_[A-Z]+|OVER_RATE_LIMIT/) || [])[0];
+  return KEY_ERRORS[code] || `Congress.gov error ${status}`;
+}
+const reasonOf = e => e && e.reason ? e.reason : e && /timeout|abort/i.test(e.name) ? "Congress.gov timed out" : "couldn't reach Congress.gov";
 async function getApi(path) {
   const r = await fetch(`${API}${path}${path.includes("?") ? "&" : "?"}format=json`, {
-    headers: { "User-Agent": UA, "X-Api-Key": process.env.CONGRESS_API_KEY }, signal: AbortSignal.timeout(8000),
+    headers: { "User-Agent": UA, "X-Api-Key": apiKey() }, signal: AbortSignal.timeout(8000),
   });
-  if (!r.ok) throw new Error(`Congress.gov returned HTTP ${r.status}`);
+  if (!r.ok) {
+    const reason = whyFailed(r.status, await r.text().catch(() => ""));
+    console.warn("Congress.gov:", r.status, reason);   // shows in Vercel's logs
+    throw Object.assign(new Error(reason), { reason });
+  }
   return r.json();
 }
 // run fn over list, a few at a time; failures come back as null
@@ -278,10 +294,10 @@ const loadConvene = async () => getText("https://www.senate.gov/legislative/sche
 // ---------- put it together ----------
 async function keep(name, load) {
   try { warm[name] = await load(); return { data: warm[name], ok: true }; }
-  catch (_) { return { data: warm[name], ok: false }; }
+  catch (e) { return { data: warm[name], ok: false, why: reasonOf(e) }; }
 }
 async function build() {
-  const w = washington(), key = !!process.env.CONGRESS_API_KEY;
+  const w = washington(), key = !!apiKey();
   const [house, senate, floor, convene] = await Promise.all([
     key ? keep("house", () => loadHouse(w)) : { data: null, ok: false },
     keep("senate", () => loadSenate(w)), keep("floor", () => loadFloor(w)), keep("convene", loadConvene),
@@ -303,7 +319,7 @@ async function build() {
     if (end >= w.iso) up = floor.data.items.filter(i => !i.bill || !done.has(i.bill.id)); else week = null;
   }
   const missing = [];
-  if (!house.ok) missing.push(key ? "House results" : "House results (not set up yet)");
+  if (!house.ok) missing.push(key ? `House results (${house.why})` : "House results (not set up yet)");
   if (!senate.ok) missing.push("Senate results");
   if (!floor.ok) missing.push("House schedule");
   return { votes, upcoming: up, week, floor_ok: !!floor.data, senate_next: convene.data ? parseConvene(convene.data) : null, missing, fetched_at: Date.now(), status: missing.length ? "partial" : "live", error: null };
@@ -336,12 +352,12 @@ module.exports = async (req, res) => {
     const m = id.match(/^(1[0-9]{2})-(hr|hres|hjres|hconres|s|sres|sjres|sconres)-([1-9]\d{0,4})$/);
     res.setHeader("Cache-Control", "no-store");
     if (!m) return res.status(400).json({ ok: false, error: "Not a bill number" });
-    if (!process.env.CONGRESS_API_KEY) return res.status(503).json({ ok: false, error: "Bill summaries are not set up yet" });
+    if (!apiKey()) return res.status(503).json({ ok: false, error: "Bill summaries are not set up yet" });
     try {
       const d = await detail(id);
       if (d.summary_ok) res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
       return res.status(200).json({ ok: true, ...d });
-    } catch (_) { return res.status(502).json({ ok: false, error: "Congress.gov didn't answer" }); }
+    } catch (e) { return res.status(502).json({ ok: false, error: reasonOf(e) }); }
   }
   try {
     const d = await build();
@@ -353,4 +369,4 @@ module.exports = async (req, res) => {
   }
 };
 
-Object.assign(module.exports, { findBill, parseSenate, parseFloor, parseConvene, explain, sessionOf, paragraphs, finish, plainTitle }); // for local testing
+Object.assign(module.exports, { findBill, parseSenate, parseFloor, parseConvene, explain, sessionOf, paragraphs, finish, plainTitle, whyFailed }); // for local testing
