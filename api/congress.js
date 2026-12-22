@@ -97,12 +97,13 @@ function findBill(str, congress) {
   return m ? bill(congress, m[1].replace(/[.\s]/g, ""), m[2]) : null;
 }
 
-async function billInfo(id) {
+async function billInfo(id, maxAge = 6 * 3600e3) {
   const hit = billCache.get(id);
-  if (hit && Date.now() - hit.t < 6 * 3600e3) return hit.bill;
+  if (hit && Date.now() - hit.t < maxAge) return hit.bill;
   const [c, t, n] = id.split("-");
   const b = (await getApi(`bill/${c}/${t}/${n}`)).bill || {};
-  const out = { title: text(b.title), policy: text(b.policyArea && b.policyArea.name) };
+  const out = { title: text(b.title), policy: text(b.policyArea && b.policyArea.name),
+    acted: (b.latestAction && b.latestAction.actionDate) || "", action: text(b.latestAction && b.latestAction.text) };
   if (billCache.size > 500) billCache.clear();
   billCache.set(id, { t: Date.now(), bill: out });
   return out;
@@ -270,6 +271,35 @@ function parseFloor(xml) {
   }
   return { week, items };
 }
+// The House passes many bills by voice, which leaves no roll call. The bill's own history shows it.
+// Returns null unless the record says it passed; a recorded vote is left to the roll call feed.
+const RECORDED = /roll no|yeas and nays:|recorded vote:/i;
+function voicePass(actions, week) {
+  const recent = actions.filter(a => String(a.actionDate) >= week).map(a => ({ date: a.actionDate, text: text(a.text) }));
+  const pass = recent.filter(a => /^passed\/agreed to in house/i.test(a.text)
+    || (/suspend the rules/i.test(a.text) && /agreed to (by voice vote|without objection)/i.test(a.text)));
+  if (pass.some(a => RECORDED.test(a.text))) return null;
+  const hit = pass[0];
+  return hit ? { date: hit.date, how: /voice vote/i.test(pass.map(a => a.text).join(" ")) ? "voice vote" : "no recorded vote", fast: pass.some(a => /suspend the rules/i.test(a.text)) } : null;
+}
+async function checkUpcoming(items, week) {
+  const infos = await pool(items, 8, i => i.bill ? billInfo(i.bill.id, 10 * 60e3) : null);
+  const passed = await pool(items, 8, async i => {
+    const info = infos[items.indexOf(i)];
+    if (!info || info.acted < week) return null;   // nothing has happened to it this week
+    const [c, t, num] = i.bill.id.split("-");
+    return voicePass((await getApi(`bill/${c}/${t}/${num}/actions?limit=100`)).actions || [], week);
+  });
+  const up = [], votes = [];
+  items.forEach((i, n) => {
+    const info = infos[n], p = passed[n], setup = /providing for (the )?(further )?consideration/i.test(i.title);
+    const market = i.market || (!setup && !!info && moves(info.title, info.policy));
+    if (!p) return up.push({ ...i, market });
+    votes.push({ id: "v" + i.bill.id, chamber: "House", date: p.date, ts: null, no: 0, bill: i.bill, title: (info && info.title) || i.title, question: "", result: "Passed", ok: true,
+      yeas: null, nays: null, how: p.how, roll: null, kind: "final", step: p.fast ? "Fast-track passage" : "Passage", why: "Passed the House without a roll call, so there is no count of who voted which way.", market });
+  });
+  return { up, votes };
+}
 async function loadFloor(w) {
   // the page links to the current week's file; if that fails, use this week's Monday
   let path = null;
@@ -309,7 +339,8 @@ async function build() {
     const infos = await pool(ids, 8, billInfo), by = new Map(ids.map((id, i) => [id, infos[i]]));
     votes = votes.map(v => { const i = v.bill && by.get(v.bill.id); return i && i.title ? { ...v, title: i.title, policy: i.policy } : v; });
   }
-  votes = votes.map(finish).sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.ts || 0) - (a.ts || 0) || b.no - a.no);
+  const newest = (a, b) => String(b.date).localeCompare(String(a.date)) || (b.ts || 0) - (a.ts || 0) || b.no - a.no;
+  votes = votes.map(finish).sort(newest);
 
   // the House list is per week; drop it once that week is over, and drop bills that already had their final vote
   let up = [], week = floor.data ? floor.data.week : null;
@@ -317,6 +348,11 @@ async function build() {
     const end = new Date(Date.parse(week + "T00:00:00Z") + 6 * 864e5).toISOString().slice(0, 10);
     const done = new Set(votes.filter(v => v.chamber === "House" && v.kind === "final" && v.bill && v.date >= week).map(v => v.bill.id));
     if (end >= w.iso) up = floor.data.items.filter(i => !i.bill || !done.has(i.bill.id)); else week = null;
+    if (key && up.length) {
+      const c = await checkUpcoming(up, week);
+      up = c.up;
+      votes = votes.concat(c.votes).sort(newest);
+    }
   }
   const missing = [];
   if (!house.ok) missing.push(key ? `House results (${house.why})` : "House results (not set up yet)");
@@ -339,6 +375,12 @@ async function detail(id) {
   let summary = latest ? paragraphs(latest.text) : [];
   const title = text(B.title);
   if (summary.length > 1 && summary[0].length < 200 && !/[.:;]$/.test(summary[0])) summary = summary.slice(1);   // first line just repeats the name
+  // some summaries open with a note about draft text; keep it, but after the summary itself
+  if (summary.length > 1 && /^the following (analysis|summary) is based on/i.test(summary[0])) {
+    const note = summary.shift();
+    if (summary.length > 1 && summary[0].length < 200 && !/[.:;]$/.test(summary[0])) summary.shift();
+    summary.push("Note: " + note);
+  }
   return {
     id, title, summary, summary_of: latest ? text(latest.actionDesc) : "", summary_ok: s !== null,
     action: text(B.latestAction && B.latestAction.text), action_date: (B.latestAction && B.latestAction.actionDate) || "",
@@ -369,4 +411,4 @@ module.exports = async (req, res) => {
   }
 };
 
-Object.assign(module.exports, { findBill, parseSenate, parseFloor, parseConvene, explain, sessionOf, paragraphs, finish, plainTitle, whyFailed }); // for local testing
+Object.assign(module.exports, { findBill, parseSenate, parseFloor, parseConvene, explain, sessionOf, paragraphs, finish, plainTitle, whyFailed, voicePass }); // for local testing

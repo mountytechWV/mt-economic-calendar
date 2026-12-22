@@ -2290,12 +2290,12 @@ const cgDay = iso => { const [y, m, d] = String(iso).split("-").map(Number); ret
 function cgRow(i, vote){
   const num = i.bill ? i.bill.label : "", meta = [i.chamber, num !== i.title && num, vote && i.step].filter(Boolean).join(" · ");
   const word = !vote ? "" : i.kind === "nom" && i.step === "Confirmation" ? (i.ok ? "Confirmed" : "Rejected") : i.kind === "final" && i.step !== "Veto override" ? (i.ok ? "Passed" : "Failed") : (i.ok ? "Agreed" : "Failed");
-  const links = [i.bill && `<a href="${esc(i.bill.url)}" target="_blank" rel="noopener">Full bill details</a>`, vote && `<a href="${esc(i.roll)}" target="_blank" rel="noopener">See how they voted</a>`].filter(Boolean).join("");
+  const links = [i.bill && `<a href="${esc(i.bill.url)}" target="_blank" rel="noopener">Full bill details</a>`, vote && i.roll && `<a href="${esc(i.roll)}" target="_blank" rel="noopener">See how they voted</a>`].filter(Boolean).join("");
   return `<details class="cg-item" data-id="${esc(i.id)}" data-bill="${esc(i.bill ? i.bill.id : "")}"${cg.open.has(i.id) ? " open" : ""}>
     <summary><span class="cg-t">${vote ? cgDay(i.date) : "TBD"}</span>
       <span><span class="cg-h">${esc(i.title)}</span><span class="cg-m">${esc(meta)}</span></span>
-      <span class="cg-r">${vote ? `<b class="${i.ok ? "ok" : "no"}">${word}</b>${i.yeas === null ? "" : `${i.yeas}–${i.nays}`}` : "<b>Expected</b>"}</span></summary>
-    <div class="cg-b">${vote ? `<p>${esc(i.why)}</p><p class="q">Official question: ${esc(i.question || "not listed")}${i.ts ? " · " + esc(new Date(i.ts).toLocaleString([], {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"})) : ""}</p>`
+      <span class="cg-r">${vote ? `<b class="${i.ok ? "ok" : "no"}">${word}</b>${i.yeas === null ? esc(i.how || "") : `${i.yeas}–${i.nays}`}` : "<b>Expected</b>"}</span></summary>
+    <div class="cg-b">${vote ? `<p>${esc(i.why)}</p>${i.how ? "" : `<p class="q">Official question: ${esc(i.question || "not listed")}${i.ts ? " · " + esc(new Date(i.ts).toLocaleString([], {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"})) : ""}</p>`}`
       : `<p>On the House list for this week. No set time, and it can slip or be pulled.</p>`}
       <div class="cg-s"></div>${links ? `<div class="cg-l">${links}</div>` : ""}</div></details>`;
 }
