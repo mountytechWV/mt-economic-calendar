@@ -482,11 +482,11 @@ tr.det td{padding:0;background:var(--detbg);border-bottom:1px solid var(--line2)
 .mkh small{font:500 10.5px var(--sans);letter-spacing:0;text-transform:none;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .mkh select{margin-left:auto;align-self:center;background:var(--bg2);border:1px solid var(--line2);color:var(--text);padding:3px 6px;font:500 11px var(--mono);letter-spacing:0;text-transform:none;outline:none;cursor:pointer}
 .mkh select:focus{border-color:var(--amber)}
-.mkh select[hidden],.mkh small[hidden],.ntabs[hidden],.nlive[hidden],.mkw[hidden]{display:none}
+.mkh select[hidden],.mkh small[hidden],.ntabs[hidden],.ntabs button[hidden],.nlive[hidden],.mkw[hidden]{display:none}
 /* News: Live (FinancialJuice) | Top stories (TradingView) tabs */
 .ntabs{display:flex;align-self:center;border:1px solid var(--line2)}
 .ntabs button{background:none;border:0;color:var(--mute);font:600 10.5px var(--mono);letter-spacing:.5px;text-transform:uppercase;padding:3px 8px;cursor:pointer}
-.ntabs button+button{border-left:1px solid var(--line2)}
+.ntabs button:not([hidden])~button{border-left:1px solid var(--line2)}
 .ntabs button.on{background:var(--amber);color:var(--on-accent)}
 .ntabs button:not(.on):hover{color:var(--text)}
 .nlive{flex:1;min-height:0;display:flex;flex-direction:column}
@@ -1111,7 +1111,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 /* ---------- backend: the site's own /api plus browser storage ---------- */
-const APP_VERSION = "4.4.0";
+const APP_VERSION = "4.4.1";
 const LOCAL_FILE = location.protocol === "file:";       // opened straight from disk: preview with sample data
 const LS = { get(k,d){ try{ const v = JSON.parse(localStorage.getItem(k)); return v ?? d; }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
 let SCHEDULE = [];
@@ -2156,7 +2156,9 @@ const newsState = { src: "tv", items: [], seen: null, timer: null, busy: false, 
 const hasLiveNews = () => !!(window.BRAND && window.BRAND.news === "fj");
 
 function loadNews(){
-  if (!hasLiveNews()) { loadTvNews(); return; }       // LE and any brand without news:"fj"
+  const liveNews = hasLiveNews();
+  if (!liveNews && !hasCongress()) { loadTvNews(); return; }
+  if (!liveNews) $$('#newsTabs button[data-src="fj"], #newsTabs button[data-src="cnbc"]').forEach(b => b.remove());   // LE: TradingView and Congress only
   const tabs = $("#newsTabs"), lvl = $("#newsLevel");
   tabs.hidden = false;
   $("#newsVia").hidden = true;                          // the tab names already say the source
@@ -2171,7 +2173,8 @@ function loadNews(){
   });
   const saved = LS.get("mtec_news_src");
   if (hasCongress()) initCongress();
-  showNewsSrc(saved === "tv" || saved === "cnbc" || (saved === "congress" && hasCongress()) ? saved : "fj");
+  const ok = saved === "tv" || (saved === "cnbc" && liveNews) || (saved === "congress" && hasCongress());
+  showNewsSrc(ok ? saved : liveNews ? "fj" : "tv");
 }
 
 function showNewsSrc(src){
@@ -2291,7 +2294,7 @@ function cgRow(i, vote){
   const num = i.bill ? i.bill.label : "", meta = [i.chamber, num !== i.title && num, vote && i.step].filter(Boolean).join(" · ");
   const word = !vote ? "" : i.kind === "nom" && i.step === "Confirmation" ? (i.ok ? "Confirmed" : "Rejected") : i.kind === "final" && i.step !== "Veto override" ? (i.ok ? "Passed" : "Failed") : (i.ok ? "Agreed" : "Failed");
   const links = [i.bill && `<a href="${esc(i.bill.url)}" target="_blank" rel="noopener">Full bill details</a>`, vote && i.roll && `<a href="${esc(i.roll)}" target="_blank" rel="noopener">See how they voted</a>`].filter(Boolean).join("");
-  return `<details class="cg-item" data-id="${esc(i.id)}" data-bill="${esc(i.bill ? i.bill.id : "")}"${cg.open.has(i.id) ? " open" : ""}>
+  return `<details class="cg-item" data-id="${esc(i.id)}" data-bill="${esc(i.bill ? i.bill.id : "")}"${i.changed ? " data-changed" : ""}${cg.open.has(i.id) ? " open" : ""}>
     <summary><span class="cg-t">${vote ? cgDay(i.date) : "TBD"}</span>
       <span><span class="cg-h">${esc(i.title)}</span><span class="cg-m">${esc(meta)}</span></span>
       <span class="cg-r">${vote ? `<b class="${i.ok ? "ok" : "no"}">${word}</b>${i.yeas === null ? esc(i.how || "") : `${i.yeas}–${i.nays}`}` : "<b>Expected</b>"}</span></summary>
@@ -2332,6 +2335,7 @@ async function loadBill(el){
   box.innerHTML = `<h6>Summary</h6>` + (show.length ? show.map(p => `<p>${esc(p)}</p>`).join("") + (long && !full ? `<button type="button" class="more">Show more</button>` : "")
       + (b.summary_of ? `<p class="q">Congressional Research Service, version: ${esc(b.summary_of)}</p>` : "")
       : `<p>${b.summary_ok ? "Summary not posted yet." : "The summary couldn't load."}${b.title ? " Official title: " + esc(b.title) : ""}</p>`)
+    + (show.length && el.hasAttribute("data-changed") ? `<p class="q">This vote was on the other chamber's changes. The summary may describe an earlier version of the bill.</p>` : "")
     + (b.action ? `<h6>Latest action</h6><p>${esc(b.action)}${b.action_date ? ` (${cgDay(b.action_date)})` : ""}</p>` : "")
     + (b.sponsor ? `<p class="q">Sponsor: ${esc(b.sponsor)}</p>` : "");
 }
